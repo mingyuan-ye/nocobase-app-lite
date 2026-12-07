@@ -122,8 +122,7 @@ export function AppLayout({
       : t('navigation.label', { defaultValue: 'Application navigation' });
 
   return (
-    // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers (such as
-    // the Agent panel's) wrap all of it, so the header, the pages and the asides share them.
+    // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers wrap all of it, so the header, the pages and the asides share them.
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
@@ -164,7 +163,7 @@ export function AppLayout({
                 </div>
                 <HeaderActions />
               </LayoutHeader>
-              {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
+              {/* The content row: the page, and beside it the asides plugins register,
             which take the width they need while the page narrows. */}
               <div className='relative flex min-h-0 flex-1'>
                 <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>

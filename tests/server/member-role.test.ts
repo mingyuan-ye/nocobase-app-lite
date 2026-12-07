@@ -162,7 +162,7 @@ test('saved roles control direct API access while account basics remain usable',
   ).rejects.toThrow();
 });
 
-test('registration and trusted external identity creation receive defaults atomically', async ({
+test('public registration is disabled and trusted external identities receive defaults atomically', async ({
   testApp,
   app,
   connection,
@@ -176,8 +176,10 @@ test('registration and trusted external identity creation receive defaults atomi
       roleScopes: { app: ['root'] },
     }),
   );
-  expect(response.status).toBe(200);
-  const registered = (await response.json()).user;
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+  });
   const roles = async (id: string) =>
     (
       await connection.query
@@ -187,7 +189,6 @@ test('registration and trusted external identity creation receive defaults atomi
         .where('subjectId', '=', id)
         .execute()
     ).map((r) => r.permissionSetKey);
-  expect(await roles(registered.id)).toEqual(['member']);
   const auth = app.container.resolve(authenticationToken);
   const context = await auth.administrationContext();
   const external = await context.internalAdapter.createUser({

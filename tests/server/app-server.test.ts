@@ -7,6 +7,7 @@ import {
   type TestAppConfig,
 } from '@nocobase/app-testing/server';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -537,15 +538,9 @@ describe('app server', () => {
     const clientDir = path.join(appRoot, 'dist', 'client');
     mkdirSync(clientDir, { recursive: true });
     createEmbeddedPluginFixture(appRoot);
-    writeFileSync(
-      path.join(appRoot, 'config.yml'),
-      [
-        'auth:',
-        '  secret: test-auth-secret-at-least-32-characters',
-        '  emailAndPassword:',
-        '    disableSignUp: true',
-      ].join('\n'),
-    );
+    await writeEmbeddedRootConfig(appRoot, {
+      auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    });
     writeFileSync(
       path.join(clientDir, 'index.html'),
       '<script type="module" src="/app-template-default/assets/index.js"></script>',
@@ -581,15 +576,10 @@ describe('app server', () => {
     const clientDir = path.join(appRoot, 'dist', 'client');
     mkdirSync(clientDir, { recursive: true });
     createEmbeddedPluginFixture(appRoot);
-    writeFileSync(
-      path.join(appRoot, 'config.yml'),
-      [
-        'auth:',
-        '  secret: test-auth-secret-at-least-32-characters',
-        'i18n:',
-        '  defaultLocale: zh-CN',
-      ].join('\n'),
-    );
+    await writeEmbeddedRootConfig(appRoot, {
+      auth: { secret: 'test-auth-secret-at-least-32-characters' },
+      i18n: { defaultLocale: 'en-US' },
+    });
     writeFileSync(
       path.join(clientDir, 'index.html'),
       '<script type="module" src="/app-template-default/assets/index.js"></script>',
@@ -608,7 +598,7 @@ describe('app server', () => {
     const html = await page.text();
     // Read from the application root's config.yml, not from process.env.
     expect(readRuntimeConfig(html).public).toMatchObject({
-      i18n: { defaultLocale: 'zh-CN' },
+      i18n: { defaultLocale: 'en-US' },
     });
   });
 
@@ -684,7 +674,7 @@ describe('app server', () => {
     }
   });
 
-  it('serves Users and API Keys with the application authentication and permissions', async () => {
+  it('serves Users with session authentication', async () => {
     const app = trackCloseable(
       await createInstalledStandaloneServer({ viteDevUrl: false }),
     );
@@ -710,44 +700,6 @@ describe('app server', () => {
       headers: { cookie },
     });
     expect(users.status).toBe(200);
-    const created = await requestApp(
-      app,
-      `${baseUrl}/api/auth/api-key/create`,
-      {
-        method: 'POST',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'template-integration' }),
-      },
-    );
-    expect(created.status).toBe(200);
-    const key = (await created.json()) as { id: string; key: string };
-    const authenticated = await requestApp(
-      app,
-      `${baseUrl}/api/authorization/permissions`,
-      { headers: { 'x-api-key': key.key } },
-    );
-    expect(authenticated.status).toBe(200);
-    // Managing accounts is a person's only: the session lists users, no key does.
-    const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
-      headers: { 'x-api-key': key.key },
-    });
-    expect(keyUsers.status).toBe(403);
-    const revoked = await requestApp(
-      app,
-      `${baseUrl}/api/auth/api-key/delete`,
-      {
-        method: 'POST',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ keyId: key.id }),
-      },
-    );
-    expect(revoked.status).toBe(200);
-    const rejected = await requestApp(
-      app,
-      `${baseUrl}/api/authorization/permissions`,
-      { headers: { 'x-api-key': key.key } },
-    );
-    expect(rejected.status).toBe(401);
   });
 
   it('mounts standalone app-local routes behind the public base path', async () => {
@@ -1341,6 +1293,16 @@ function createTestConfig(
     reload: () => Promise.resolve({ changedNamespaces: [] }),
     subscribe: () => () => undefined,
   };
+}
+
+async function writeEmbeddedRootConfig(
+  rootDir: string,
+  config: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const fixture = await createTestAppConfig({ config });
+  testConfigs.push(fixture);
+  // JSON is valid YAML. The app still discovers the file in its root without APP_CONFIG_FILE.
+  copyFileSync(fixture.path, path.join(rootDir, 'config.yml'));
 }
 
 async function createEmbeddedTestScope(

@@ -6,15 +6,12 @@ import {
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
-import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
-import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
   buildSettingsNavigation,
-  filterRouteTree,
   selectedNavigationId,
   routeKey,
 } from '../../client/routing/route-navigation.js';
@@ -51,11 +48,6 @@ function find(
   }
   return undefined as unknown as AppClientRegisteredRoute;
 }
-
-const workflowCategory = [
-  'systemSettings.automation',
-  [['workflowManagement', '/settings/workflows/definitions']],
-];
 
 const catalog = (
   routes: readonly AppClientRegisteredRoute[],
@@ -243,92 +235,4 @@ describe('System settings navigation', () => {
       routeKey(buildRouteNavigation(routes, new Set())[0].route),
     );
   });
-
-  it('places a plugin module in its built-in System category', () => {
-    const routes = resolveAppClientContributions([
-      { packageName: app, source: 'application', routes: [shell] },
-      {
-        packageName: '@nocobase/app-plugin-foundation',
-        source: 'plugin',
-        routes: foundation,
-      },
-    ]).routes;
-    // The bare shell: only the plugins page; the old App Foundation addresses lead to it and stay out of the menu.
-    const menu = buildRouteNavigation(routes, new Set());
-    expect(menu.map(({ route }) => route.name)).toEqual(['settingsHome']);
-    expect(catalog(routes)).toEqual([
-      ['systemSettings.system', [['plugins', '/settings/plugins']]],
-    ]);
-    // The signed-in shell receives the tree filtered to its pages; empty categories keep their titles there.
-    const signedIn = filterRouteTree(
-      routes,
-      (route) => route.auth === 'required',
-    );
-    expect(catalog(signedIn)).toEqual([
-      ['systemSettings.system', [['plugins', '/settings/plugins']]],
-    ]);
-    const page = find(routes, 'plugins');
-    expect(page.navigation?.description).toBe('nav.pluginsDescription');
-    expect(buildRouteNavigation(routes, new Set([routeKey(page)]))).toEqual([]);
-  });
-});
-
-it('places database browsing in System and hides its card when access is denied', () => {
-  const routes = resolveAppClientContributions([
-    {
-      packageName: app,
-      source: 'application',
-      routes: createApplicationRoutes(),
-    },
-    users,
-    authorizationPages(),
-  ]).routes;
-  const page = find(routes, 'databaseExplorer');
-  expect(page.path).toBe('/settings/database-explorer');
-  expect(page.auth).toBe('required');
-  expect(page.authz).toEqual({
-    resource: { type: 'page', id: 'database-explorer' },
-    action: 'access',
-  });
-  const account = [
-    'systemSettings.account',
-    [
-      ['settingsUsers', '/settings/users'],
-      ['permissionManagement', '/settings/roles'],
-    ],
-  ];
-  expect(catalog(routes)).toEqual([
-    account,
-    workflowCategory,
-    [
-      'systemSettings.system',
-      [['databaseExplorer', '/settings/database-explorer']],
-    ],
-  ]);
-  // The empty System category is hidden; Accounts and permissions stays.
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
-    account,
-    workflowCategory,
-  ]);
-});
-
-it('keeps workflow management out of the menu when both views are denied', () => {
-  const routes = resolveAppClientContributions([
-    {
-      packageName: app,
-      source: 'application',
-      routes: createApplicationRoutes(),
-    },
-  ]).routes;
-  const views = ['workflowDefinitions', 'workflowExecutions'].map((name) =>
-    find(routes, name),
-  );
-  expect(views.map((view) => [view.path, view.auth, view.authz])).toEqual([
-    ['/settings/workflows/definitions', 'required', 'unrestricted'],
-    ['/settings/workflows/executions', 'required', 'unrestricted'],
-  ]);
-  expect(catalog(routes)).toContainEqual(workflowCategory);
-  expect(catalog(routes, new Set(views.map(routeKey)))).not.toContainEqual(
-    workflowCategory,
-  );
 });

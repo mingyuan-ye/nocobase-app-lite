@@ -11,8 +11,6 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { PermissionGrant } from '@nocobase/authorization/core';
 import authentication from '@nocobase/app-plugin-authentication/client/plugin';
 import defaultAccess from '@nocobase/app-plugin-authz-default-access/client';
-import sharingRules from '@nocobase/app-plugin-authz-sharing-rules/client';
-import restrictionRules from '@nocobase/app-plugin-authz-restriction-rules/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
   signIn,
@@ -33,7 +31,7 @@ export async function renderAuthenticatedClient(
     grants?: readonly PermissionGrant[];
     route?: string;
     locale?: string;
-    /** `false` leaves out the three rule plugins the application registers, as an application without them. */
+    /** `false` leaves out the default-access plugin, as an application without them. */
     rulePlugins?: boolean;
     prepare?: (server: TestApp, session: TestSession) => Promise<void>;
     namespaces?: NonNullable<Parameters<typeof renderWithApp>[1]>['namespaces'];
@@ -176,9 +174,7 @@ async function renderClient(
     plugins: [
       authentication(),
       authorization(),
-      ...(options.rulePlugins === false
-        ? []
-        : [defaultAccess(), sharingRules(), restrictionRules()]),
+      ...(options.rulePlugins === false ? [] : [defaultAccess()]),
     ],
     namespace: packageMetadata.name,
     namespaces: {
