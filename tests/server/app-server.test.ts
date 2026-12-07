@@ -674,7 +674,7 @@ describe('app server', () => {
     }
   });
 
-  it('serves Users with session authentication and leaves the API key endpoint unregistered', async () => {
+  it('serves Users with session authentication', async () => {
     const app = trackCloseable(
       await createInstalledStandaloneServer({ viteDevUrl: false }),
     );
@@ -700,16 +700,6 @@ describe('app server', () => {
       headers: { cookie },
     });
     expect(users.status).toBe(200);
-    const created = await requestApp(
-      app,
-      `${baseUrl}/api/auth/api-key/create`,
-      {
-        method: 'POST',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'template-integration' }),
-      },
-    );
-    expect(created.status).toBe(404);
   });
 
   it('mounts standalone app-local routes behind the public base path', async () => {

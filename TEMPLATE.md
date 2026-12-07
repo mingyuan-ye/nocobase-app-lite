@@ -41,10 +41,10 @@ pnpm nocobase skills sync
 
 ## Studio 新项目初始化提示
 
-把以下整段粘贴到 Studio 的“自定义提示”初始化方式。将 `<模板版本标签>` 替换为一个已发布的标签。
+`v1.0.0` 标签发布后，把以下整段粘贴到 Studio 的“自定义提示”初始化方式。
 
 ```text
-用 https://github.com/mingyuan-ye/nocobase-app-lite.git 的 <模板版本标签> 初始化当前 Studio 项目。先确认该标签存在，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
+用 https://github.com/mingyuan-ye/nocobase-app-lite.git 的 v1.0.0 标签初始化当前 Studio 项目。先确认该标签存在，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
 
 把 package.json 的 name 改为符合 npm 命名规则的新项目名，把 displayName、config.example.yml 中的 client.app.title 和 client/config/app.ts 中的默认 title 改为 Studio 新项目的显示名称。运行 pnpm install 生成或更新 pnpm-lock.yaml，确认安装成功并保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
 ```
