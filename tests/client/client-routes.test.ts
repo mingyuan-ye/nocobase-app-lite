@@ -31,16 +31,6 @@ describe('app client routes', () => {
     );
   });
 
-  it('keeps workflow and process pages in System settings in a fresh application', () => {
-    const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
-      /\/(?:workflows|processes)(?:\/|$)/.test(path),
-    );
-    expect(processPages).toEqual([
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
-    ]);
-  });
-
   it('loads every page component', async () => {
     const resolved = resolveRoutes();
     const loaders = componentLoadersIn(resolved.routes);
@@ -92,27 +82,15 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:authorization.default-access',
       })),
-      // Each kind of data rule opens at its own address, guarded by its own read permission.
-      {
-        name: 'settingsSharingRules',
-        authorizedAs: 'settings:authorization.sharing-rules',
-      },
-      {
-        name: 'settingsRestrictionRules',
-        authorizedAs: 'settings:authorization.restriction-rules',
-      },
       // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
-      { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
-      { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
-      { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
       { name: 'personalAppearance', authorizedAs: null },
     ]);
   });
 
-  it('registers Users, Roles and permissions and database browsing in System settings', async () => {
+  it('registers Users and Roles and permissions in System settings', async () => {
     expect(
       pagePaths(resolveRoutes().routes).filter((path) =>
         path.startsWith('/settings'),
@@ -129,24 +107,12 @@ describe('app client routes', () => {
       '/settings/default-access',
       '/settings/default-access/create',
       '/settings/default-access/:key/edit',
-      '/settings/sharing-rules',
-      '/settings/restriction-rules',
       '/settings/permission-check',
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
-      '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
       await expect(loader()).resolves.toMatchObject({
         default: expect.any(Function),
       });
-  });
-
-  it('leaves the inbox page to the in-app notification plugin', () => {
-    // `@nocobase/app-plugin-notification-in-app/client` registers the route `inbox` and the header button.
-    expect(
-      applicationRoutes[0].routes.find((route) => route.name === 'inbox'),
-    ).toBeUndefined();
   });
 });
 

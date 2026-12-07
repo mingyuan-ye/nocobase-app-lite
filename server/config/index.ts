@@ -1,5 +1,4 @@
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
-import agents from './agents.js';
 import mailers from './mailers.js';
 import {
   defaultAppConfigs,
@@ -7,8 +6,6 @@ import {
 } from '@nocobase/app-server/config';
 import auth from './auth.js';
 import authorization from './authorization.js';
-import notification from './notification.js';
-import mail from './mail.js';
 import secrets from './secrets.js';
 import session from './session.js';
 import server from './server.js';
@@ -32,12 +29,9 @@ import users from './users.js';
 const audit = defineAuditConfig();
 
 const defaultConfigs: AppConfigFactory<{
-  agents: ReturnType<typeof agents>;
   mailers: ReturnType<typeof mailers>;
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
-  notification: ReturnType<typeof notification>;
-  mail: ReturnType<typeof mail>;
   secrets: ReturnType<typeof secrets>;
   session: ReturnType<typeof session>;
   server: ReturnType<typeof server>;
@@ -59,12 +53,9 @@ const defaultConfigs: AppConfigFactory<{
   snowflake: ReturnType<typeof snowflake>;
   users: ReturnType<typeof users>;
 }> = defaultAppConfigs({
-  agents,
   mailers,
   auth,
   authorization,
-  notification,
-  mail,
   secrets,
   session,
   server,

@@ -12,7 +12,7 @@ Complete the target’s requirements in that same upgrade: reconcile dependencie
 
 ## Default and Examples
 
-Default provides the application shell and product capabilities without example plugins or business demo pages. Application-owned business API routes start empty, and new databases receive no article sample data. A bare create-app shows Home and, for administrators, System settings with Users and Permission management (Accounts and permissions), Workflow management for unrestricted administrators (Workflows and automation), Database Explorer (Data and files) and Plugins (System); each module is shown to those its grant admits, such as anyone granted `page:database-explorer/access` for Database Explorer, or the «Plugins · View» settings item (`foundation.plugins` / `read`) for Plugins. Plugins, from `@nocobase/app-plugin-foundation` registered on both Client and Server, lists the plugins the application uses, their versions and states, at `/settings/plugins` under the application base path, with the commands that enable, update or disable each one. The Users and Authorization plugins register their respective settings pages from the start; as business capabilities are developed, the app development skill reconciles missing administration on every iteration, and each actually used configurable capability includes its administration as part of feature delivery. Its built-in Users integration lists direct Authorization Permission Sets as application roles, while access assigned to all authenticated users remains separate. Use `app-template-examples` for article management and runnable plugin demonstrations.
+This team template uses NocoBase Default as its base. [TEMPLATE.md](TEMPLATE.md) lists the retained plugins, team defaults, and steps for starting a new project. Application-owned business routes and sample data start empty. Use `app-template-examples` for runnable demonstrations.
 
 Existing Default installations retain their data when example plugins are unregistered. If an installation already ran the article migration, retain its original migration sources as described in the [upgrade migration rules](.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations) before upgrading. Do not erase migration history or delete existing data to make an upgrade start.
 
@@ -20,10 +20,12 @@ Business lists reuse the template's standard `DataTable` and companions from `#c
 
 ## Getting started
 
-Configure the application, then start the development server:
+Install the dependencies and initialize the PostgreSQL configuration. Set the connection in `config.yml` before running the configuration check and starting the development server.
 
 ```bash
-pnpm nocobase config init --dialect sqlite
+pnpm install
+pnpm nocobase config init --dialect postgres
+# Set database.connections.main for your PostgreSQL instance in config.yml.
 pnpm nocobase config check
 pnpm dev
 ```
@@ -69,12 +71,12 @@ APP_SERVER_PORT=13399 PROXY_TARGET_URL=http://127.0.0.1:13000/main pnpm dev
 
 ### Review your configuration
 
-`pnpm nocobase config init` wrote `config.yml` from `config.example.yml`, with a generated `secrets.keys` key filled in. It gets you running on SQLite; adjust it for your situation:
+`pnpm nocobase config init` wrote `config.yml` from `config.example.yml`, with a generated `secrets.keys` key filled in. Set the connection details for your PostgreSQL instance.
 
-- **Database.** Default preinstalls the SQLite, PostgreSQL, MySQL, SQL Server and Oracle drivers in `devDependencies`. In a fresh application, `pnpm nocobase config init --dialect sqlite` selects SQLite and moves its driver to `dependencies` with its existing range. Choose `--dialect postgres` for PostgreSQL and set the connection with `pnpm nocobase config set`. Include the driver for each additional connection in `dependencies`. Run `pnpm nocobase config check --no-connect` for an offline check. A driver error lists the affected connections, the package to promote and the command to retry.
+- **Database.** PostgreSQL is the default and its driver is a runtime dependency. For local SQLite, run `pnpm nocobase config init --dialect sqlite` when creating the configuration. The command promotes the SQLite driver to runtime dependencies. Include the driver for each additional connection in `dependencies`. Run `pnpm nocobase config check --no-connect` for an offline check.
 - **Change a value** with `pnpm nocobase config set key=value`, which keeps the comments and refuses a section the application does not know. Values that differ per machine — `APP_SERVER_PORT`, `APP_SERVER_HOST`, `APP_PUBLIC_ORIGIN` — are better set in the environment, which is applied over this file; `config set` says when an environment variable overrides what it wrote.
 - **Where the application is served.** `APP_BASE_PATH` is the public mount path, `/main` by default, so the development URL looks like `http://127.0.0.1:13000/main/`. `APP_SERVER_PORT` and `APP_SERVER_HOST` change what the server binds to.
-- **Anything a feature you enable requires** — mail delivery, IM webhooks, storage. Every section is already here, commented out where it is optional.
+- **Anything a feature you enable requires** — mail delivery, IM webhooks, storage. See each plugin’s skill for its configuration.
 
 `config.yml` is gitignored because it holds your `secrets.keys`. Deploy it through your secret management rather than committing it.
 
@@ -174,8 +176,6 @@ Database tasks support `--connection <name>` and `--all`; no argument targets `d
 `pnpm nocobase locales check` reports a language declared in `client/locales/` but not `server/locales/`, or the reverse, and exits nonzero until the lists align. The browser builds its language picker from the client list, so a client-only language still works in the interface; server messages fall back to English and the language control explains that fallback. Add the matching server locale when server-produced text should use the same language.
 
 ### Plugins
-
-Mail (`@nocobase/app-plugin-mail`) is included and registered on the client and server. Configure mailbox providers under `mail.providers` in `config.yml` before connecting accounts; no provider credentials or demo mailboxes are included. See the [Mail configuration guide](.agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md). The plugin provides services and UI components; applications compose their own mailbox pages.
 
 Plugins add features to your application. Let these commands edit `package.json`, `client/plugins.ts`, and `server/plugins.ts` for you rather than editing those files by hand.
 
@@ -417,10 +417,6 @@ Application tests use the `/server`, `/client` and `/cli` entries of `@nocobase/
 
 For authentication, permissions and persisted page behavior, use `tests/helpers/authenticated-client.tsx`. It starts the real application on isolated databases, signs in through its API, and forwards requests with a cookie jar to the in-process server. `tests/setup/application-environment.ts` keeps the DOM in jsdom and loads server dependencies through Vite's server environment so Node workers are not rewritten as browser workers. Prefer real components, hooks and services; inject a transport failure or delay only when the scenario requires it. Verify the final UI and server state after retries and permission reloads, not just that a request was called.
 
-### Notification verification
-
-Exercise the application's business notification flow, or use a server-side command resolving `notificationServiceToken` and calling `send()` with complete messages and explicit recipients. Inspect the returned notification ID through the protected `/api/notifications/logs` API or the logs page installed by the application. Log access requires `page:notification.logs` `access`.
-
 ## API documentation
 
 The application documents every `/api` endpoint it serves — its own routes, every registered plugin's, the data endpoints and Better Auth's sign-in endpoints — in an OpenAPI 3.1 document:
@@ -428,17 +424,13 @@ The application documents every `/api` endpoint it serves — its own routes, ev
 - Swagger UI: `<origin><APP_BASE_PATH>/api/swagger/docs`, such as `http://127.0.0.1:13000/main/api/swagger/docs`
 - JSON: `<origin><APP_BASE_PATH>/api/swagger`
 
-Only a signed-in user or an API key may read them; anyone else gets `401`. Open the Swagger UI in a browser where you are signed in, or, from a script, send an API key created with `POST <APP_BASE_PATH>/api/apiKeys` in the `x-api-key` header. Swagger UI's **Authorize** button takes a key too and keeps it across reloads.
-
-```bash
-curl -H "x-api-key: <key>" http://127.0.0.1:13000/main/api/swagger
-```
+Swagger requires a signed-in session. Open its UI in a browser where you have signed in.
 
 Replace `/main` with the application's `APP_BASE_PATH`. An application without the authentication plugin registers no way to tell who is asking, so it does not serve the documentation at all and both URLs answer `404`. There is no setting that makes it public.
 
 ## Working with an AI agent
 
-`AGENTS.md` describes how to build features here, and `.agents/skills/` contains package-owned guidance generated by `pnpm nocobase skills sync`. Give an agent an API key when it needs to call the application: it learns the available endpoints from the API document above rather than from route sources. If you use Claude Code, `CLAUDE.md` points at the same guidance. Keep application-specific rules in committed `AGENTS.md` files because synchronization replaces package-owned Skill directories.
+`AGENTS.md` describes how to build features here, and `.agents/skills/` contains package-owned guidance generated by `pnpm nocobase skills sync`. Use the API document above to discover the available endpoints for the current plugin profile. If you use Claude Code, `CLAUDE.md` points at the same guidance. Keep application-specific rules in committed `AGENTS.md` files because synchronization replaces package-owned Skill directories.
 
 ## License
 
@@ -460,7 +452,7 @@ The application can also be the root of a pnpm workspace, with internal packages
 
 ### Registration feedback
 
-Password registration signs in new accounts by default (`auth.emailAndPassword.autoSignIn: true` in `server/config/auth.ts` and `config.example.yml`). An existing email returns an explicit error, exposing whether that email is registered. For enumeration protection, explicitly set `autoSignIn: false` and configure email verification with a sender or `onExistingUserSignUp` to notify the email owner. Existing explicit overrides remain effective; no configuration migration is performed. The authentication plugin warns at startup about registration with auto sign-in disabled and neither verification nor an existing-user notification.
+Public registration is disabled by default. When an application explicitly enables registration, `auth.emailAndPassword.autoSignIn: true` signs in new accounts. An existing email returns an explicit error, exposing whether that email is registered. For enumeration protection, explicitly set `autoSignIn: false` and configure email verification with a sender or `onExistingUserSignUp` to notify the email owner. Existing explicit overrides remain effective; no configuration migration is performed. The authentication plugin warns at startup about registration with auto sign-in disabled and neither verification nor an existing-user notification.
 
 The registration page treats `usePasswordRegistration().isSuccess` as request acceptance only. A refreshed session navigates signed-in users into the application. Visitors who remain signed out see neutral sign-in and recovery guidance, without an account-creation or email-delivery promise. Applications customizing this page must keep that distinction.
 

@@ -1,0 +1,50 @@
+# NocoBase 精简模板
+
+## 基线与默认设置
+
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `2.0.0-beta.11`。新项目保留八个插件：
+
+- `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
+- `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
+
+已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`。原先只安装的 `knowledge`、`notification-web-push`、`template-print`、`table-views`、`verification` 也已移除。原模板的“流程管理”仅有引导和空状态，精简模板在接入真实业务流程时再添加管理页面。
+
+新项目默认使用简体中文和浅色主题。访客自助注册默认关闭，管理员可在“用户”中创建账号，或配置邮件发送后发出邀请。数据库默认使用 PostgreSQL，运行 `pnpm nocobase config init --dialect postgres` 后，在 `config.yml` 中填写实际连接。若本地项目使用 SQLite，初始化时改用 `--dialect sqlite`，示例配置也保留了 SQLite 注释。
+
+## 按需添加插件
+
+在应用根目录运行 `pnpm nocobase plugin register <完整包名>`。例如，需要接收上传时运行：
+
+```bash
+pnpm nocobase plugin register @nocobase/app-plugin-file
+pnpm nocobase skills sync
+```
+
+下表中的名称都使用 `@nocobase/app-plugin-` 前缀。注册前查阅目标版本的插件 Skill 和依赖要求，注册后按 Skill 配置服务和权限，运行 `pnpm nocobase db apply` 应用数据库变更，再验证新增能力。
+
+| 插件                                             | 用途                                               |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `file`                                           | 上传图片和文件                                     |
+| `agents`、`knowledge`                            | 应用内 AI 和知识库，按插件说明先启用 `file` 等依赖 |
+| `notification`、`notification-in-app`            | 通知和站内收件箱                                   |
+| `notification-providers`                         | 邮件、短信、群机器人等通知渠道                     |
+| `mail`                                           | 连接和管理业务邮箱                                 |
+| `api-keys`                                       | 为外部系统提供受权限约束的 API 访问                |
+| `authz-sharing-rules`、`authz-restriction-rules` | 共享记录或进一步限制数据访问                       |
+| `database-explorer`、`foundation`                | 数据库浏览和插件清单                               |
+
+## 跟进官方模板升级
+
+1. 按应用内的 [模板升级 Skill](.agents/skills/nocobase-app-upgrade/SKILL.md) 选择目标版本，在独立目录准备新官方模板。对照旧官方模板和当前精简模板，识别上游更新与团队改动。
+2. 在新模板上重放本页的插件裁剪。先用 `pnpm nocobase package remove <完整包名> --dry-run` 查看影响，再执行删除并清理专用源码、配置及测试。恢复简体中文、浅色、关闭注册和 PostgreSQL 默认值，然后运行 `pnpm nocobase skills sync`。
+3. 对比裁剪前后的差异，核对依赖、锁文件、插件注册与页面，保留已有应用的业务代码和已执行迁移。重新运行 `pnpm test`、`pnpm typecheck`、`pnpm lint`、`pnpm build --target linux-x64 --node-version 24 --tar`，并在本地 PostgreSQL 验证登录和系统设置后更新基线。
+
+## Studio 新项目初始化提示
+
+把以下整段粘贴到 Studio 的“自定义提示”初始化方式。将 `<模板版本标签>` 替换为一个已发布的标签。
+
+```text
+用 https://github.com/mingyuan-ye/nocobase-app-lite.git 的 <模板版本标签> 初始化当前 Studio 项目。先确认该标签存在，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
+
+把 package.json 的 name 改为符合 npm 命名规则的新项目名，把 displayName、config.example.yml 中的 client.app.title 和 client/config/app.ts 中的默认 title 改为 Studio 新项目的显示名称。运行 pnpm install 生成或更新 pnpm-lock.yaml，确认安装成功并保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
+```

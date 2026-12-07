@@ -5,12 +5,17 @@ import {
 
 /** Installed official drivers are loaded synchronously when first needed. */
 export default defineAppDatabaseConfig(
-  ({ paths }) => ({
+  () => ({
     default: 'main',
     connections: {
       main: {
-        dialect: 'sqlite',
-        filename: paths.storage('database.sqlite'),
+        dialect: 'postgres',
+        host: 'localhost',
+        port: 5432,
+        database: 'nocobase-app-lite',
+        username: 'nocobase-app-lite',
+        schema: 'public',
+        ssl: false,
         schemaManagement: 'managed',
         debug: false,
       },

@@ -1,5 +1,4 @@
 import type { AppConfigFactory } from '@nocobase/app-server/config';
-import { apiKey } from '@nocobase/app-plugin-api-keys/server';
 import {
   defineAuthConfig,
   type AuthConfig,
@@ -18,7 +17,6 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
   defaults: {
     plugins: [
       username({ displayUsername: false }),
-      apiKey(),
       // A CLI signs in through the browser (RFC 8628): it shows a code the person approves on `/device`, below the
       // application's base path, and receives a session token it sends as `Authorization: Bearer` (`bearer()`).
       deviceAuthorization({
@@ -29,7 +27,7 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
       }),
       bearer(),
     ],
-    emailAndPassword: { enabled: true, autoSignIn: true },
+    emailAndPassword: { enabled: true, disableSignUp: true, autoSignIn: true },
     session: { storeSessionInDatabase: true },
     account: { encryptOAuthTokens: true },
   },

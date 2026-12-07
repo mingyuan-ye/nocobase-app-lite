@@ -1,12 +1,9 @@
 import {
-  Bell,
   CalendarClock,
   Database,
   KeyRound,
   Languages,
-  Mail,
   Palette,
-  Paperclip,
   ShieldCheck,
   Workflow,
   type LucideIcon,
@@ -28,35 +25,28 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: 'auth',
     icon: KeyRound,
-    prompts: ['disableSignUp', 'companySso', 'apiKeys'],
+    prompts: ['companySso'],
   },
   {
     id: 'dataSources',
     icon: Database,
-    prompts: ['postgres', 'externalDatabase'],
+    prompts: ['externalDatabase'],
   },
   {
     id: 'authorization',
     icon: ShieldCheck,
-    prompts: ['jobs', 'dataScopes', 'restrictions'],
+    prompts: ['jobs', 'dataScopes'],
   },
   {
     id: 'workflow',
     icon: Workflow,
     prompts: ['stages', 'backgroundExport', 'history'],
   },
-  { id: 'file', icon: Paperclip, prompts: ['attachments', 'avatar'] },
   { id: 'i18n', icon: Languages, prompts: ['addLanguage', 'defaultLanguage'] },
   { id: 'theme', icon: Palette, prompts: ['changeTheme', 'newTheme'] },
-  { id: 'notification', icon: Bell, prompts: ['inApp', 'email'] },
   {
     id: 'scheduler',
     icon: CalendarClock,
     prompts: ['reminder', 'weeklyReport'],
-  },
-  {
-    id: 'mail',
-    icon: Mail,
-    prompts: ['providers', 'mailCenter', 'correspondence'],
   },
 ];
