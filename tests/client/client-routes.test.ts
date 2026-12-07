@@ -82,6 +82,15 @@ describe('app client routes', () => {
         name,
         authorizedAs: 'settings:authorization.default-access',
       })),
+      // Authorization owns these compatibility routes and redirects an unconfigured rule kind.
+      {
+        name: 'settingsSharingRules',
+        authorizedAs: 'settings:authorization.sharing-rules',
+      },
+      {
+        name: 'settingsRestrictionRules',
+        authorizedAs: 'settings:authorization.restriction-rules',
+      },
       // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
@@ -107,6 +116,8 @@ describe('app client routes', () => {
       '/settings/default-access',
       '/settings/default-access/create',
       '/settings/default-access/:key/edit',
+      '/settings/sharing-rules',
+      '/settings/restriction-rules',
       '/settings/permission-check',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))

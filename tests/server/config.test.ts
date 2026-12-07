@@ -82,14 +82,19 @@ describe('application config', () => {
     });
     expect(authorization.plugins?.map((plugin) => plugin.id)).toEqual([
       'default-access',
-      'sharing-rules',
-      'restriction-rules',
     ]);
     expect(runtime.config.get<CachingConfig>('caching')!.default).toBe(
       'memory',
     );
     expect(runtime.config.get<AppDatabaseConfig>('database')!.default).toBe(
       'main',
+    );
+    expect(runtime.config.get('database.connections.main.dialect')).toBe(
+      'postgres',
+    );
+    expect(runtime.config.get('i18n.defaultLocale')).toBe('zh-CN');
+    expect(runtime.config.get('auth.emailAndPassword.disableSignUp')).toBe(
+      true,
     );
     const drive = runtime.config.get<AppDriveConfig>('drive')!;
     expect(drive.default).toBe('local');
