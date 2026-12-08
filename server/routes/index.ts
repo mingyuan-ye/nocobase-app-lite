@@ -1,6 +1,8 @@
 import type { Application } from '@nocobase/app-server/application';
 import type { AppRouteContribution } from '@nocobase/app-server/router';
 
-const routes: readonly AppRouteContribution<Application>[] = [];
+import { appVersionRoutes } from './app-version.js';
+
+const routes: readonly AppRouteContribution<Application>[] = [appVersionRoutes];
 
 export default routes;

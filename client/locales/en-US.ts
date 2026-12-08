@@ -12,6 +12,17 @@ const enUS = {
     overviewDescription:
       'This is where project metrics and quick links will appear.',
   },
+  appUpdate: {
+    buildVersion: 'Build version v{{version}}',
+    unavailable: 'The system is updating. Please wait…',
+    available:
+      'Version v{{version}} is now available. This page will refresh automatically.',
+    countdown_one:
+      'Version v{{version}} is now available. Refreshing in {{count}} second.',
+    countdown_other:
+      'Version v{{version}} is now available. Refreshing in {{count}} seconds.',
+    refresh: 'Refresh now',
+  },
   password: {
     changeTitle: 'Change password',
     required: 'Change your temporary password before continuing.',

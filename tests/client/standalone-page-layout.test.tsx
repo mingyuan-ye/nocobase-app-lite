@@ -1,10 +1,25 @@
+import {
+  ClientApplicationContext,
+  createAppClientConfig,
+  type ClientApplication,
+} from '@nocobase/app-client';
 import { render, screen } from '@testing-library/react';
+import type { PropsWithChildren } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { RouteChildPage } from '../../client/components/route-child-page.js';
 import { StandalonePageLayout } from '../../client/routing/standalone-page-layout.js';
 import { AppThemeProvider } from '../../client/theme/index.js';
+
+function AppContext({ children }: PropsWithChildren) {
+  const config = createAppClientConfig({ rawConfig: {} });
+  return (
+    <ClientApplicationContext.Provider value={{ config } as ClientApplication}>
+      {children}
+    </ClientApplicationContext.Provider>
+  );
+}
 
 beforeEach(() => {
   // jsdom does not implement the media queries used by the real theme provider.
@@ -35,6 +50,7 @@ it.each(['/login', '/device'])(
           </Routes>
         </MemoryRouter>
       </AppThemeProvider>,
+      { wrapper: AppContext },
     );
     expect(
       screen.getByRole('heading', { name: 'Standalone page' }),
@@ -63,6 +79,7 @@ it('leaves a covering child page in a standalone page without the shell content 
         </Routes>
       </MemoryRouter>
     </AppThemeProvider>,
+    { wrapper: AppContext },
   );
   const content = screen.getByRole('heading', { name: 'Card' })
     .parentElement as HTMLElement;

@@ -11,6 +11,7 @@ import type { Context } from 'hono';
 
 const sessionEndpoint = 'GET /api/auth/get-session';
 const allowed = new Set([
+  'GET /api/appVersion',
   'POST /api/auth/change-password',
   'POST /api/auth/sign-out',
 ]);

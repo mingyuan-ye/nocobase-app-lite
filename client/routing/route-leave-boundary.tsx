@@ -1,3 +1,4 @@
+import { isVersionRefresh } from '#lib/version-refresh';
 import { useNavigationGuard } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -170,6 +171,7 @@ function useBeforeUnload(dirty: boolean): void {
   useEffect(() => {
     if (!dirty) return;
     const handler = (event: BeforeUnloadEvent) => {
+      if (isVersionRefresh()) return;
       event.preventDefault();
       event.returnValue = '';
     };
