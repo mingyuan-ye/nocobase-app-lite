@@ -7,10 +7,18 @@ test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/dialog-footer.html`;
 
 async function geometry(page: Page) {
-  return page.getByTestId('cancel').evaluate((cancel) => {
+  return page.getByTestId('cancel').evaluate(async (cancel) => {
     const submit = document.querySelector('[data-testid=submit]')!;
     const footer = cancel.parentElement!;
     const panel = cancel.closest('[role=dialog], [role=alertdialog]')!;
+    // Opening transforms affect the measured bounds. Wait for finite motion
+    // to settle without waiting on the pending submit button's looping spinner.
+    const animations = panel
+      .getAnimations({ subtree: true })
+      .filter((animation) =>
+        Number.isFinite(animation.effect?.getComputedTiming().endTime),
+      );
+    await Promise.allSettled(animations.map((animation) => animation.finished));
     const measure = (element: Element) => {
       const rect = element.getBoundingClientRect();
       const css = getComputedStyle(element);
@@ -43,15 +51,6 @@ async function geometry(page: Page) {
 
 async function checkGeometry(page: Page) {
   await expect(page.getByTestId('cancel')).toBeVisible();
-  let previous = '';
-  await expect
-    .poll(async () => {
-      const current = JSON.stringify(await geometry(page));
-      const stable = current === previous;
-      previous = current;
-      return stable;
-    })
-    .toBe(true);
   const result = await geometry(page);
   const { cancel, submit, footer, panel, horizontal } = result;
   expect(cancel.height).toBeGreaterThanOrEqual(cancel.minHeight - 1);
