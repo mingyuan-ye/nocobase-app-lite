@@ -18,6 +18,7 @@ const allowed = new Set([
 export const accountPasswordMiddleware = defineHttpMiddleware<Application>({
   name: 'account-password',
   register(router, app) {
+    if (!app.container.has(authenticationToken)) return;
     const auth = app.container.resolve(authenticationToken);
     const connection = app.container.resolve(databaseManagerToken).connection();
     const requiresChange = async (userId: string) => {
