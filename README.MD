@@ -10,9 +10,9 @@ Ask the application agent to upgrade NocoBase using the application-local [templ
 
 Complete the target’s requirements in that same upgrade: reconcile dependencies, copied template and Registry sources, application-owned table/card consumers and translations while preserving business customizations, grants, records and executed migrations. For list feedback, follow the target Skill’s `references/list-feedback-upgrade.md`. Do not finish with only a version bump, dependency update or Skill sync. Missing targets, unresolved business conflicts or failed acceptance stop completion; confirm `defaultTemplateVersion` only after the checks pass. See the target Skill’s `references/versioned-upgrade-verification.md` for package integrity records and verification after publication.
 
-## Default and Examples
+## Default template scope
 
-This team template uses NocoBase Default as its base. [TEMPLATE.md](TEMPLATE.md) lists the retained plugins, team defaults, and steps for starting a new project. Application-owned business routes and sample data start empty. Use `app-template-examples` for runnable demonstrations.
+This team template uses NocoBase Default as its base. [TEMPLATE.md](TEMPLATE.md) lists the retained plugins, team defaults, and steps for starting a new project. Application-owned business routes and sample data start empty.
 
 Existing Default installations retain their data when example plugins are unregistered. If an installation already ran the article migration, retain its original migration sources as described in the [upgrade migration rules](.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations) before upgrading. Do not erase migration history or delete existing data to make an upgrade start.
 
