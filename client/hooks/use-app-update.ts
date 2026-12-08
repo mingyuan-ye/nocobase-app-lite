@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { appUpdate } from '../config/app-update.js';
 
 type UpdateState =
@@ -20,13 +20,17 @@ export function useAppUpdate(
   const [state, setState] = useState<UpdateState>(current);
   const [seconds, setSeconds] = useState(appUpdate.countdownSeconds);
 
+  const confirmRefresh = useRef<(() => Promise<void>) | undefined>(undefined);
+  const requestRefresh = useCallback(() => {
+    void confirmRefresh.current?.();
+  }, []);
+
   useEffect(() => {
     if (!currentVersion) return;
     const lifecycle = new AbortController();
-    let checking = false;
-    const check = async () => {
-      if (checking) return;
-      checking = true;
+    let pending: Promise<boolean> | undefined;
+    let refreshing = false;
+    const checkVersion = async (): Promise<boolean> => {
       const request = new AbortController();
       const cancel = () => request.abort();
       lifecycle.signal.addEventListener('abort', cancel, { once: true });
@@ -43,23 +47,38 @@ export function useAppUpdate(
         if (version !== null && typeof version !== 'string') {
           throw new Error('Invalid version response');
         }
-        if (lifecycle.signal.aborted) return;
+        if (lifecycle.signal.aborted) return false;
         if (!version?.trim() || version === currentVersion) {
           setState(current);
-        } else {
-          const deadline = Date.now() + appUpdate.countdownSeconds * 1000;
-          setState((previous) =>
-            previous.kind === 'update' && previous.version === version
-              ? previous
-              : { kind: 'update', version, deadline },
-          );
+          return false;
         }
+        const deadline = Date.now() + appUpdate.countdownSeconds * 1000;
+        setState((previous) =>
+          previous.kind === 'update' && previous.version === version
+            ? previous
+            : { kind: 'update', version, deadline },
+        );
+        return true;
       } catch {
         if (!lifecycle.signal.aborted) setState({ kind: 'unavailable' });
+        return false;
       } finally {
         window.clearTimeout(timeout);
         lifecycle.signal.removeEventListener('abort', cancel);
-        checking = false;
+      }
+    };
+    const check = () =>
+      (pending ??= checkVersion().finally(() => {
+        pending = undefined;
+      }));
+    confirmRefresh.current = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      // A release can go offline again before the countdown or button initiates navigation.
+      if ((await check()) && !lifecycle.signal.aborted) {
+        refresh();
+      } else {
+        refreshing = false;
       }
     };
     const onFocus = () => void check();
@@ -70,12 +89,13 @@ export function useAppUpdate(
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      confirmRefresh.current = undefined;
       lifecycle.abort();
       window.clearInterval(poll);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [currentVersion, endpoint]);
+  }, [currentVersion, endpoint, refresh]);
 
   useEffect(() => {
     if (state.kind !== 'update') return;
@@ -85,14 +105,14 @@ export function useAppUpdate(
     tick();
     const timer = window.setInterval(tick, 1000);
     const reload = window.setTimeout(
-      refresh,
+      requestRefresh,
       Math.max(0, state.deadline - Date.now()),
     );
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(reload);
     };
-  }, [refresh, state]);
+  }, [requestRefresh, state]);
 
-  return { state, seconds };
+  return { state, seconds, requestRefresh };
 }

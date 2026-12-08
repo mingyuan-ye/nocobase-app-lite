@@ -126,3 +126,75 @@ it('cancels a pending refresh if the replacement server becomes unavailable', as
   expect(result.current.state.kind).toBe('unavailable');
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it.each(['deadline', 'button'])(
+  'keeps the page when the server goes down before refresh by %s',
+  async (trigger) => {
+    answer('1.0.1');
+    const { result } = renderHook(() =>
+      useAppUpdate('1.0.0', endpoint, refresh),
+    );
+    await focus();
+    expect(result.current.state.kind).toBe('update');
+
+    fetchVersion.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    if (trigger === 'deadline') {
+      await advance(appUpdate.countdownSeconds * 1000);
+    } else {
+      await act(async () => result.current.requestRefresh());
+    }
+    expect(fetchVersion).toHaveBeenCalledTimes(2);
+    expect(result.current.state.kind).toBe('unavailable');
+    expect(refresh).not.toHaveBeenCalled();
+
+    answer('1.0.0');
+    await advance(appUpdate.pollIntervalMs);
+    expect(result.current.state.kind).toBe('current');
+    expect(refresh).not.toHaveBeenCalled();
+  },
+);
+
+it('cancels the countdown if the server is back on the loaded version before the button is clicked', async () => {
+  answer('1.0.1');
+  const { result } = renderHook(() => useAppUpdate('1.0.0', endpoint, refresh));
+  await focus();
+
+  answer('1.0.0');
+  await act(async () => result.current.requestRefresh());
+  expect(result.current.state.kind).toBe('current');
+  await advance(appUpdate.countdownSeconds * 1000);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it('shares a pending check across focus, visibility and refresh and aborts it on unmount', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  visibility.mockReturnValue('visible');
+  answer('1.0.1');
+  const { result, unmount } = renderHook(() =>
+    useAppUpdate('1.0.0', endpoint, refresh),
+  );
+  await focus();
+  expect(result.current.state.kind).toBe('update');
+
+  let finish: ((response: Response) => void) | undefined;
+  fetchVersion.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    result.current.requestRefresh();
+  });
+  expect(fetchVersion).toHaveBeenCalledTimes(2);
+  const signal = fetchVersion.mock.calls[1]?.[1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish?.(Response.json({ data: '1.0.1' })));
+  await advance(appUpdate.pollIntervalMs);
+  expect(fetchVersion).toHaveBeenCalledTimes(2);
+  expect(refresh).not.toHaveBeenCalled();
+});

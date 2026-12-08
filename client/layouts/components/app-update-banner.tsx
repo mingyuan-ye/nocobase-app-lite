@@ -11,7 +11,7 @@ export function AppUpdateBanner(): ReactElement | null {
   const { config } = useClientApplication();
   const { t } = useTranslation();
   const version = config.public.get('app.version')?.trim();
-  const { state, seconds } = useAppUpdate(
+  const { state, seconds, requestRefresh } = useAppUpdate(
     import.meta.env.PROD ? version : undefined,
     resolveAppUrl('/api/appVersion'),
     refreshForVersion,
@@ -40,7 +40,7 @@ export function AppUpdateBanner(): ReactElement | null {
         )}
       </div>
       {state.kind === 'update' && (
-        <Button size='sm' onClick={refreshForVersion}>
+        <Button size='sm' onClick={requestRefresh}>
           {t('appUpdate.refresh')}
         </Button>
       )}
