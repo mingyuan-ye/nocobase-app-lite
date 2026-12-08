@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import type {
+  AppWebSocket,
+  AppWebSocketReadyState,
+} from '@nocobase/app-websocket';
+import { realtimeServiceToken } from '@nocobase/app-server/realtime';
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC } from '@nocobase/app-plugin-authorization/client';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -17,6 +24,7 @@ const test = createAppTest({
     auth: {
       secret: 'test-auth-secret-at-least-32-characters',
       emailAndPassword: { disableSignUp: false },
+      session: { expiresIn: 3600, updateAge: 60 },
     },
   },
 });
@@ -236,4 +244,150 @@ test('the migration reverses just the marker and defaults preexisting accounts t
   expect(await statusOf(await admin.fetch('/auth/get-session'))).toMatchObject({
     user: { mustChangePassword: false },
   });
+});
+
+test('shares one HTTP authentication result and keeps renewal and revocation semantics', async ({
+  app,
+  connection,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const readExpiry = async () =>
+    (
+      await connection.query
+        .selectFrom('session')
+        .select('expiresAt')
+        .where('userId', '=', admin.user.id)
+        .orderBy('createdAt', 'desc')
+        .executeTakeFirstOrThrow()
+    ).expiresAt;
+  const original = await readExpiry();
+  const auth = app.container.resolve(authenticationToken);
+  const getSession = vi.spyOn(auth, 'getSession');
+  try {
+    vi.setSystemTime(Date.now() + 120_000);
+    expect((await admin.fetch('/swagger')).status).toBe(200);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(getSession).toHaveBeenCalledWith(expect.any(Headers), {
+      disableRefresh: true,
+      disableCookieCache: true,
+    });
+    expect(await readExpiry()).toEqual(original);
+
+    getSession.mockClear();
+    expect((await admin.fetch('/users')).status).toBe(200);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(getSession).toHaveBeenCalledWith(expect.any(Headers), {
+      disableRefresh: false,
+      disableCookieCache: true,
+    });
+    expect(await readExpiry()).not.toEqual(original);
+    expect((await admin.fetch('/auth/sign-out', post({}))).status).toBe(200);
+    expect((await admin.fetch('/users')).status).toBe(401);
+  } finally {
+    vi.useRealTimers();
+    getSession.mockRestore();
+  }
+});
+
+test('Realtime denies pending accounts on connect and rechecks an existing identity', async ({
+  app,
+  connection,
+  testApp,
+}) => {
+  const credentials = account('realtimeaccount');
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const userId = await idOf(await admin.fetch('/users', post(credentials)));
+  const user = await signIn(testApp, credentials);
+
+  async function connect() {
+    const messages: unknown[] = [];
+    const close = vi.fn();
+    const ws: AppWebSocket = {
+      url: new URL('ws://localhost/ws'),
+      protocol: null,
+      readyState: 1 as AppWebSocketReadyState,
+      send: (data) => messages.push(JSON.parse(String(data)) as unknown),
+      close,
+    };
+    const events = await app.websocket?.(
+      new Request('http://localhost/ws', {
+        headers: { cookie: user.cookie, origin: 'http://localhost' },
+      }),
+    );
+    if (!events || events instanceof Response)
+      throw new Error('Realtime upgrade was refused');
+    await events.onOpen?.(new Event('open'), ws);
+    return {
+      messages,
+      close,
+      subscribe: (id: string) =>
+        events.onMessage?.(
+          new MessageEvent('message', {
+            data: JSON.stringify({
+              type: 'subscribe',
+              id,
+              topic: AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
+            }),
+          }),
+          ws,
+        ),
+      disconnect: () => events.onClose?.(new CloseEvent('close'), ws),
+    };
+  }
+
+  const pending = await connect();
+  try {
+    await pending.subscribe('pending');
+    expect(pending.messages).toContainEqual(
+      expect.objectContaining({
+        type: 'error',
+        code: 'AUTHENTICATION_REQUIRED',
+      }),
+    );
+  } finally {
+    await pending.disconnect();
+  }
+
+  expect(
+    (
+      await user.fetch(
+        '/auth/change-password',
+        post({
+          currentPassword: temporary,
+          newPassword: changed,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+
+  const active = await connect();
+  try {
+    await active.subscribe('active');
+    expect(active.messages).toContainEqual(
+      expect.objectContaining({
+        type: 'subscribed',
+        topic: AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
+      }),
+    );
+    // Keep the session alive to prove that the next authorization rechecks the account itself.
+    await connection.query
+      .updateTable('user')
+      .set({ mustChangePassword: true })
+      .where('id', '=', userId)
+      .execute();
+    const realtime = app.container.resolve(realtimeServiceToken);
+    await realtime.publish(
+      AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
+      { changed: true },
+      { userId },
+    );
+    await realtime.flush();
+    expect(active.close).toHaveBeenCalledWith(1008, 'account session expired');
+    expect(active.messages).not.toContainEqual(
+      expect.objectContaining({ type: 'event' }),
+    );
+  } finally {
+    await active.disconnect();
+  }
 });

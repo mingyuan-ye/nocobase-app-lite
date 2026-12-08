@@ -7,6 +7,7 @@ import {
   defineHttpMiddleware,
 } from '@nocobase/app-server/router';
 import { isAPIError } from 'better-auth/api';
+import type { Context } from 'hono';
 
 const sessionEndpoint = 'GET /api/auth/get-session';
 const allowed = new Set([
@@ -28,7 +29,7 @@ export const accountPasswordMiddleware = defineHttpMiddleware<Application>({
       return row?.mustChangePassword === true;
     };
 
-    router.use('*', async (context, next) => {
+    router.use('*', async (context: Context, next) => {
       // The application mount strips its public base path before dispatching.
       const endpoint = `${context.req.method} ${new URL(context.req.url).pathname}`;
       if (allowed.has(endpoint)) return next();
@@ -49,10 +50,7 @@ export const accountPasswordMiddleware = defineHttpMiddleware<Application>({
       }
       let session;
       try {
-        session = await auth.getSession(context.req.raw.headers, {
-          disableRefresh: true,
-          disableCookieCache: true,
-        });
+        session = await auth.prepareHttpSession(context);
       } catch (error) {
         if (!isAPIError(error)) throw error;
         throw new ApiError({
@@ -63,7 +61,7 @@ export const accountPasswordMiddleware = defineHttpMiddleware<Application>({
           cause: error,
         });
       }
-      if (session && (await requiresChange(session.user.id))) {
+      if (session?.user.mustChangePassword === true) {
         throw new ApiError({
           status: 'PERMISSION_DENIED',
           reason: 'PASSWORD_CHANGE_REQUIRED',

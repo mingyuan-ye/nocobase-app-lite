@@ -1,18 +1,75 @@
+diff --git a/dist/server/api-docs.js b/dist/server/api-docs.js
+index 8ebb5b1f08e6d51aa84f21139e22c0249e55cbd1..e6e0243ff7853142d467aafe65cf40b0b1801de1 100644
+--- a/dist/server/api-docs.js
++++ b/dist/server/api-docs.js
+@@ -63,7 +63,7 @@ export function createSessionApiDocsAccess(resolveAuth) {
+         name: PACKAGE_NAME,
+         check: async (context) => {
+             try {
+-                const session = await resolveAuth().getSession(context.req.raw.headers, { disableRefresh: true });
++                const session = await resolveAuth().getHttpSession(context.req.raw, { disableRefresh: true });
+                 return session !== null;
+             }
+             catch (error) {
+diff --git a/dist/server/auth.d.ts b/dist/server/auth.d.ts
+index 9e09e5e87b995b60138548692cbec030b88370fe..de2d30feb75b390ab28debfff8f09843ae7cfcfd 100644
+--- a/dist/server/auth.d.ts
++++ b/dist/server/auth.d.ts
+@@ -37,7 +37,7 @@ export interface IssuedCredential {
+  */
+ export type CredentialResolver = (headers: Headers) => Promise<IssuedCredential | undefined>;
+ export type AuthSession = {
+-    user: User;
++    user: User & { readonly mustChangePassword?: boolean };
+     session: Session;
+     /** Set when the request authenticated with an issued credential rather than a session or an API key. */
+     credential?: IssuedCredential;
+@@ -110,6 +110,8 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
+ export declare class Auth {
+     private readonly auth;
+     private readonly httpObservers;
++    private readonly httpSessions;
++    private readonly refreshingGuards;
+     private readonly connection;
+     private readonly options;
+     private readonly resetPolicy;
+@@ -136,6 +138,9 @@ export declare class Auth {
+     passwordResetDiagnosis(): PasswordResetDiagnosis;
+     close(): Promise<void>;
+     getSession(headers: Headers, options?: GetSessionOptions): Promise<AuthSession>;
++    /** Resolve once for admission and downstream HTTP route guards. */
++    prepareHttpSession(context: Context): Promise<AuthSession>;
++    getHttpSession(request: Request, options?: GetSessionOptions): Promise<AuthSession>;
+     /** The session of an issued credential: its user, unless gone or disabled. */
+     private credentialSession;
+     /** Protect writes authenticated by a browser cookie, including routes that skip normal session lookup. */
 diff --git a/dist/server/auth.js b/dist/server/auth.js
-index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..cdf563fb669ce9cef43cc2140c087dfba8cd0ddd 100644
+index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5dbb887d6d 100644
 --- a/dist/server/auth.js
 +++ b/dist/server/auth.js
-@@ -5,7 +5,8 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
+@@ -5,9 +5,12 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
  import { openAPI, username, } from 'better-auth/plugins';
  import { ApiError, apiErrorHandler, apiErrorStatusFromHttp, routeAcceptsScheme, } from '@nocobase/app-server/router';
  import { databaseAdapter } from './better-auth/database-adapter.js';
--import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 +import { lockUserForAdministration } from './user-administration.js';
-+import { createAuthEndpoint, createAuthMiddleware, getAuthoritativeSessionFromCtx } from 'better-auth/api';
+ import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
  import { setSessionCookie } from 'better-auth/cookies';
  import { z } from 'zod';
++import { matchedRoutes } from 'hono/route';
++import { findTargetHandler } from 'hono/utils/handler';
  // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
-@@ -169,6 +170,26 @@ export class Auth {
+ const trustedSessionPlugin = {
+     id: 'nocobase-trusted-session',
+@@ -72,6 +75,8 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
+ export class Auth {
+     auth;
+     httpObservers = new WeakMap();
++    httpSessions = new WeakMap();
++    refreshingGuards = new WeakMap();
+     connection;
+     options;
+     resetPolicy;
+@@ -169,6 +174,29 @@ export class Auth {
                  // Delegate the original middleware with its header/response envelope intact.
                  before: Object.assign(async (...args) => {
                      await resetGate(...args);
@@ -24,7 +81,10 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..cdf563fb669ce9cef43cc2140c087dfb
 +                        typeof password === 'string' &&
 +                        typeof currentPassword === 'string' &&
 +                        Math.max(password.length, currentPassword.length) <= context.context.password.config.maxPasswordLength) {
-+                        const session = await getAuthoritativeSessionFromCtx(context);
++                        const session = await this.auth.api.getSession({
++                            headers: context.headers,
++                            query: { disableRefresh: true, disableCookieCache: true },
++                        });
 +                        const account = session && await context.context.internalAdapter.findCredentialAccount(session.user.id);
 +                        if (account?.password && await context.context.password.verify({ hash: account.password, password })) {
 +                            // Refuse a password guess until the existing credential has been proved.
@@ -39,7 +99,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..cdf563fb669ce9cef43cc2140c087dfb
                      return configuredBefore(...args);
                  }, configuredBefore),
                  after: Object.assign(async (...args) => {
-@@ -327,6 +348,41 @@ export class Auth {
+@@ -327,6 +355,41 @@ export class Auth {
          return (resolveClientAddress(request.headers, peer, this.options) ?? undefined);
      }
      async handler(request, options = {}) {
@@ -81,6 +141,105 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..cdf563fb669ce9cef43cc2140c087dfb
          if (options.onIdentity)
              this.httpObservers.set(request, options.onIdentity);
          try {
+@@ -375,15 +438,35 @@ export class Auth {
+         });
+         if (!session)
+             return null;
++        const passwordChange = this.options.user?.additionalFields?.mustChangePassword;
+         const user = await this.connection.query
+             .selectFrom('user')
+-            .select(['id', 'disabledAt'])
++            .select(passwordChange ? ['id', 'disabledAt', 'mustChangePassword'] : ['id', 'disabledAt'])
+             .where('id', '=', session.user.id)
+             .executeTakeFirst();
+         if (!user || user.disabledAt != null)
+             return null;
++        return passwordChange
++            ? { ...session, user: { ...session.user, mustChangePassword: user.mustChangePassword === true } }
++            : session;
++    }
++    /** Resolve once for the API admission check and the original route's authentication. */
++    async prepareHttpSession(context) {
++        const refresh = matchedRoutes(context).some(({ handler }) => {
++            const guard = this.refreshingGuards.get(findTargetHandler(handler));
++            return guard && !guard.skip?.(context);
++        }) && !(await this.checkCookieWriteOrigin(context));
++        const request = context.req.raw;
++        const session = this.getSession(request.headers, {
++            disableRefresh: !refresh,
++            disableCookieCache: true,
++        });
++        this.httpSessions.set(request, session);
+         return session;
+     }
++    getHttpSession(request, options) {
++        return this.httpSessions.get(request) ?? this.getSession(request.headers, options);
++    }
+     /** The session of an issued credential: its user, unless gone or disabled. */
+     async credentialSession(credential) {
+         const context = await this.auth.$context;
+@@ -601,7 +684,7 @@ export class Auth {
+         return false;
+     }
+     optional(options = {}) {
+-        return async (context, next) => {
++        const handler = async (context, next) => {
+             const originFailure = await this.checkCookieWriteOrigin(context);
+             if (originFailure)
+                 return originFailure;
+@@ -611,7 +694,7 @@ export class Auth {
+             }
+             let auth;
+             try {
+-                auth = await this.getSession(context.req.raw.headers);
++                auth = await this.getHttpSession(context.req.raw);
+             }
+             catch (error) {
+                 if (error instanceof APIError)
+@@ -627,9 +710,11 @@ export class Auth {
+                 return credentialNotAccepted(context);
+             await next();
+         };
++        this.refreshingGuards.set(handler, options);
++        return handler;
+     }
+     required(options = {}) {
+-        return async (context, next) => {
++        const handler = async (context, next) => {
+             const originFailure = await this.checkCookieWriteOrigin(context);
+             if (originFailure)
+                 return originFailure;
+@@ -639,7 +724,7 @@ export class Auth {
+             }
+             let auth;
+             try {
+-                auth = await this.getSession(context.req.raw.headers);
++                auth = await this.getHttpSession(context.req.raw);
+                 // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
+             }
+             catch (error) {
+@@ -674,6 +759,8 @@ export class Auth {
+             }
+             await next();
+         };
++        this.refreshingGuards.set(handler, options);
++        return handler;
+     }
+ }
+ export function createAuthentication(options) {
+diff --git a/dist/server/providers/authentication.js b/dist/server/providers/authentication.js
+index 6d6491c2e3e25c61a29976a598b8fe66385884bc..e899c735deebbfcadff896c0db8b7d52677690ff 100644
+--- a/dist/server/providers/authentication.js
++++ b/dist/server/providers/authentication.js
+@@ -71,7 +71,7 @@ export class AuthenticationProvider extends ServiceProvider {
+                             disableCookieCache: true,
+                         });
+                         // An issued credential, such as an agent's run token, is not the person's own connection.
+-                        return session && !session.credential
++                        return session && !session.credential && session.user.mustChangePassword !== true
+                             ? { userId: session.user.id, sessionId: session.session.id }
+                             : undefined;
+                     }
 diff --git a/dist/server/user-administration.js b/dist/server/user-administration.js
 index 04bb02be32ef3a1d768b5bcea6579d0746b2b120..c6e559665b07232449aa46fab1dd473a38c39518 100644
 --- a/dist/server/user-administration.js

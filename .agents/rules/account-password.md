@@ -5,5 +5,6 @@
 - 用户编辑抽屉通过 Users 的 `editAction` 插槽注入重置表单。用目标用户的 `reset-password` 权限控制入口，继续使用 Users 的重置接口、目标账号检查和会话撤销。角色编辑器将该动作标记为敏感权限，保持显式授予。
 - 管理员创建密码账号或重置密码时，在凭据事务内将 `user.mustChangePassword` 置为 true。迁移为旧账号设置默认 false。邀请接受、资料更新和服务账号沿用原有路径。本人提供正确的当前密码并成功换密后，在同一事务清除标记。重置与本人改密使用相同的用户行锁。
 - 待改密账号只允许 `GET /api/auth/get-session`、`POST /api/auth/change-password` 和 `POST /api/auth/sign-out`。其余 API 返回 403 和 `PASSWORD_CHANGE_REQUIRED`。应用路由先检查待改密状态，再挂载业务页面。
+- HTTP 请求通过认证服务读取会话，在原有用户查询中读取待改密状态，并将同一请求的认证结果交给路由鉴权。Realtime 在握手及身份复核时读取同一状态，待改密账号无法订阅用户专属主题。
 - 两条换密路径都验证 8～128 个字符，并用密码验证器拒绝与当前密码相同的新密码。
 - 升级 Users、Authentication 或 Authorization 时，核对 `patches/` 中的补丁和新版本的公开扩展点，复验重置授权、已有用户登录、首次改密拦截、迁移及并发换密。模板打包保留补丁。
