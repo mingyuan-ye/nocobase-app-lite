@@ -7,6 +7,7 @@ const enUS = {
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
   home: {
+    welcome: 'Welcome',
     overview: 'Project overview',
     overviewDescription:
       'This is where project metrics and quick links will appear.',

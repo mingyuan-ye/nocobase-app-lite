@@ -14,7 +14,10 @@ import {
 export default function HomePage(): ReactElement {
   const { config } = useClientApplication();
   const { t } = useTranslation();
-  const title = config.get<string>('app.title')?.trim() || t('app.title');
+  const appTitle = config.get<string>('app.title')?.trim();
+  // The template's default brand is used by the shell until the project is named.
+  const title =
+    !appTitle || appTitle === 'NocoBase' ? t('home.welcome') : appTitle;
 
   return (
     <PageContainer>

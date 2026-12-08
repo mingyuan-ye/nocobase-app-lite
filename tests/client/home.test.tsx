@@ -41,3 +41,22 @@ it.each([
     expect(screen.getByText(description)).toBeVisible();
   },
 );
+
+it.each([
+  { locale: 'zh-CN', copy: zhCN, heading: '欢迎使用' },
+  { locale: 'en-US', copy: enUS, heading: 'Welcome' },
+])(
+  'shows a localized heading for the default template title in $locale',
+  async ({ locale, copy, heading }) => {
+    await renderWithApp(<HomePage />, {
+      config: { app: { title: 'NocoBase' } },
+      locale,
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: copy },
+    });
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: heading }),
+    ).toBeVisible();
+  },
+);

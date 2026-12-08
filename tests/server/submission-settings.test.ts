@@ -81,6 +81,14 @@ test('native standard settings recover committed writes and enforce current perm
     username: account.username,
     password: account.password,
   });
+  const passwordChange = await reader.fetch(
+    '/auth/change-password',
+    request({
+      currentPassword: account.password,
+      newPassword: 'Reader-changed-123!',
+    }),
+  );
+  expect(passwordChange.status).toBe(200);
   expect((await reader.fetch('/users')).status).toBe(200);
   expect(
     (
