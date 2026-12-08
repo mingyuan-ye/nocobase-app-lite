@@ -4,6 +4,10 @@ import systemZhCN from './system/zh-CN.js';
 const zhCN: AppResource = {
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
+  home: {
+    overview: '项目概览',
+    overviewDescription: '这里将展示项目的关键数字和快捷入口。',
+  },
   password: {
     changeTitle: '修改密码',
     required: '请先修改临时密码，再继续使用应用。',
