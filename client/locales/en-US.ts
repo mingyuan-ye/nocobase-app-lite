@@ -3,9 +3,15 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
-  // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
+  // The template's own copy: the shell, the sign-in pages and shared components. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
+  home: {
+    welcome: 'Welcome',
+    overview: 'Project overview',
+    overviewDescription:
+      'This is where project metrics and quick links will appear.',
+  },
   password: {
     changeTitle: 'Change password',
     required: 'Change your temporary password before continuing.',
