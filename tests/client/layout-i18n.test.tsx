@@ -92,7 +92,10 @@ async function setup(children: ReactNode, initialEntry = '/') {
     ],
   });
   const app = {
-    config: createAppClientConfig({ rawConfig: {} }),
+    config: createAppClientConfig({
+      rawConfig: { app: { title: 'Team Portal' } },
+      rawPublicConfig: { app: { version: '9.0.0' } },
+    }),
     runtime: {},
   } as unknown as ClientApplication;
   render(
@@ -116,22 +119,19 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    expect(screen.getByText(/^Based on the .+ template v/)).toBeVisible();
+    const version = screen.getByText('v9.0.0');
+    expect(screen.getByText('Team Portal')).toBeVisible();
+    expect(version).toBeVisible();
+    act(() => version.parentElement?.focus());
+    expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    expect(screen.getByText(/^基于 .+ 模板 v/)).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: 'NocoBase' }).parentElement,
-    ).toHaveTextContent('AI + NocoBase');
+    expect(screen.getByText('Team Portal')).toBeVisible();
+    expect(screen.getByText('v9.0.0')).toBeVisible();
+    expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
     expect(
       screen.getByRole('button', { name: '展开或收起导航' }),
     ).toHaveAttribute('title', '展开或收起导航');
-    expect(screen.getByRole('link', { name: 'NocoBase' })).toHaveAttribute(
-      'href',
-      'https://www.nocobase.com',
-    );
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),

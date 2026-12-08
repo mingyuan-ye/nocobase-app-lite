@@ -30,6 +30,7 @@ import {
 } from './components/app-sidebar.js';
 import { NavigationMenu } from './components/navigation-menu.js';
 import { HeaderActions } from './components/header-actions.js';
+import { AppUpdateBanner } from './components/app-update-banner.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
@@ -163,6 +164,7 @@ export function AppLayout({
                 </div>
                 <HeaderActions />
               </LayoutHeader>
+              <AppUpdateBanner />
               {/* The content row: the page, and beside it the asides plugins register,
             which take the width they need while the page narrows. */}
               <div className='relative flex min-h-0 flex-1'>
