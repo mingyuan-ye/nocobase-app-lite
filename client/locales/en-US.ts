@@ -6,6 +6,34 @@ const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
+  password: {
+    changeTitle: 'Change password',
+    required: 'Change your temporary password before continuing.',
+    current: 'Current password',
+    temporary: 'Temporary password',
+    policy: 'Use 8–128 characters and choose a different password.',
+    unchanged: 'Choose a password different from the current one.',
+    invalidCurrent: 'The current password is incorrect.',
+    changeFailed: 'Could not change your password. Try again.',
+    changing: 'Changing password…',
+    cancel: 'Cancel',
+    resetTitle: 'Reset password',
+    resetHint:
+      'Use 8–128 characters. The user will be signed out and must change this password when they sign in.',
+    resetSuccess: 'Password reset',
+    resetFailed:
+      'Could not reset the password. Check your access and try again.',
+  },
+  overrides: {
+    '@nocobase/app-plugin-authentication': {
+      errors: {
+        PASSWORD_UNCHANGED: 'Choose a password different from the current one.',
+      },
+    },
+    '@nocobase/app-plugin-authorization': {
+      settings: { resetUserPassword: 'Reset password' },
+    },
+  },
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.

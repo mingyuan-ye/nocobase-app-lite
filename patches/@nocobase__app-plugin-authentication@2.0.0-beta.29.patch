@@ -1,0 +1,310 @@
+diff --git a/dist/server/api-docs.js b/dist/server/api-docs.js
+index 8ebb5b1f08e6d51aa84f21139e22c0249e55cbd1..e6e0243ff7853142d467aafe65cf40b0b1801de1 100644
+--- a/dist/server/api-docs.js
++++ b/dist/server/api-docs.js
+@@ -63,7 +63,7 @@ export function createSessionApiDocsAccess(resolveAuth) {
+         name: PACKAGE_NAME,
+         check: async (context) => {
+             try {
+-                const session = await resolveAuth().getSession(context.req.raw.headers, { disableRefresh: true });
++                const session = await resolveAuth().getHttpSession(context.req.raw, { disableRefresh: true });
+                 return session !== null;
+             }
+             catch (error) {
+diff --git a/dist/server/auth.d.ts b/dist/server/auth.d.ts
+index 9e09e5e87b995b60138548692cbec030b88370fe..5b843f269521dff36f2218850697efe6a1927fec 100644
+--- a/dist/server/auth.d.ts
++++ b/dist/server/auth.d.ts
+@@ -37,7 +37,7 @@ export interface IssuedCredential {
+  */
+ export type CredentialResolver = (headers: Headers) => Promise<IssuedCredential | undefined>;
+ export type AuthSession = {
+-    user: User;
++    user: User & { readonly mustChangePassword?: boolean };
+     session: Session;
+     /** Set when the request authenticated with an issued credential rather than a session or an API key. */
+     credential?: IssuedCredential;
+@@ -110,6 +110,9 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
+ export declare class Auth {
+     private readonly auth;
+     private readonly httpObservers;
++    private readonly httpSessions;
++    private readonly refreshingGuards;
++    private readonly sessionAccountChecks;
+     private readonly connection;
+     private readonly options;
+     private readonly resetPolicy;
+@@ -136,6 +139,9 @@ export declare class Auth {
+     passwordResetDiagnosis(): PasswordResetDiagnosis;
+     close(): Promise<void>;
+     getSession(headers: Headers, options?: GetSessionOptions): Promise<AuthSession>;
++    /** Resolve once for admission and downstream HTTP route guards. */
++    prepareHttpSession(context: Context): Promise<AuthSession>;
++    getHttpSession(request: Request, options?: GetSessionOptions): Promise<AuthSession>;
+     /** The session of an issued credential: its user, unless gone or disabled. */
+     private credentialSession;
+     /** Protect writes authenticated by a browser cookie, including routes that skip normal session lookup. */
+diff --git a/dist/server/auth.js b/dist/server/auth.js
+index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..8a7a2af26428c9375e5da1c3389afcbfb035bb68 100644
+--- a/dist/server/auth.js
++++ b/dist/server/auth.js
+@@ -1,3 +1,4 @@
++import { AsyncLocalStorage } from 'node:async_hooks';
+ import { resolveMailSenderFactory, } from '@nocobase/app-server/mailers';
+ import { createPasswordResetSender } from './reset-sender.js';
+ import { PasswordResetPolicy, resolveClientAddress, } from './password-reset.js';
+@@ -5,9 +6,12 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
+ import { openAPI, username, } from 'better-auth/plugins';
+ import { ApiError, apiErrorHandler, apiErrorStatusFromHttp, routeAcceptsScheme, } from '@nocobase/app-server/router';
+ import { databaseAdapter } from './better-auth/database-adapter.js';
+-import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
++import { lockUserForAdministration } from './user-administration.js';
++import { createAuthEndpoint, createAuthMiddleware, setShouldSkipSessionRefresh } from 'better-auth/api';
+ import { setSessionCookie } from 'better-auth/cookies';
+ import { z } from 'zod';
++import { matchedRoutes } from 'hono/route';
++import { findTargetHandler } from 'hono/utils/handler';
+ // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
+ const trustedSessionPlugin = {
+     id: 'nocobase-trusted-session',
+@@ -72,6 +76,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
+ export class Auth {
+     auth;
+     httpObservers = new WeakMap();
++    httpSessions = new WeakMap();
++    refreshingGuards = new WeakMap();
++    sessionAccountChecks = new AsyncLocalStorage();
+     connection;
+     options;
+     resetPolicy;
+@@ -169,6 +176,47 @@ export class Auth {
+                 // Delegate the original middleware with its header/response envelope intact.
+                 before: Object.assign(async (...args) => {
+                     await resetGate(...args);
++                    const [context] = args;
++                    const readAccount = this.sessionAccountChecks.getStore();
++                    if (readAccount && context.path === '/get-session') {
++                        // Use Better Auth's request-scoped refresh control after its authoritative store read.
++                        // The endpoint context is request-local; never replace the shared adapter.
++                        const adapter = context.context.internalAdapter;
++                        context.context.internalAdapter = {
++                            ...adapter,
++                            async findSession(token) {
++                                const session = await adapter.findSession(token);
++                                if (session) {
++                                    const user = await readAccount(session.user.id);
++                                    if (!user || user.disabledAt != null || user.mustChangePassword === true)
++                                        await setShouldSkipSessionRefresh(true);
++                                }
++                                return session;
++                            },
++                        };
++                    }
++                    const password = context.body?.newPassword;
++                    const currentPassword = context.body?.currentPassword;
++                    if (config.user?.additionalFields?.mustChangePassword &&
++                        context.path === '/change-password' &&
++                        typeof password === 'string' &&
++                        typeof currentPassword === 'string' &&
++                        Math.max(password.length, currentPassword.length) <= context.context.password.config.maxPasswordLength) {
++                        const session = await this.auth.api.getSession({
++                            headers: context.headers,
++                            query: { disableRefresh: true, disableCookieCache: true },
++                        });
++                        const account = session && await context.context.internalAdapter.findCredentialAccount(session.user.id);
++                        if (account?.password && await context.context.password.verify({ hash: account.password, password })) {
++                            // Refuse a password guess until the existing credential has been proved.
++                            if (!await context.context.password.verify({ hash: account.password, password: currentPassword }))
++                                throw APIError.from('BAD_REQUEST', { code: 'INVALID_PASSWORD', message: 'Invalid password.' });
++                            throw APIError.from('BAD_REQUEST', {
++                                code: 'PASSWORD_UNCHANGED',
++                                message: 'The new password must differ from the current password.',
++                            });
++                        }
++                    }
+                     return configuredBefore(...args);
+                 }, configuredBefore),
+                 after: Object.assign(async (...args) => {
+@@ -327,6 +375,41 @@ export class Auth {
+         return (resolveClientAddress(request.headers, peer, this.options) ?? undefined);
+     }
+     async handler(request, options = {}) {
++        const { pathname } = new URL(request.url);
++        const base = this.options.basePath ?? '/api/auth';
++        if (this.options.user?.additionalFields?.mustChangePassword &&
++            request.method === 'POST' &&
++            [base, '/api/auth'].some((prefix) => pathname.replace(/\/+$/u, '') === `${prefix}/change-password`)) {
++            const identity = await this.auth.api.getSession({
++                headers: request.headers,
++                query: { disableRefresh: true, disableCookieCache: true },
++            });
++            if (identity) {
++                try {
++                    return await this.connection.transaction(async (connection) => {
++                        // The administration service takes the same lock before reading or updating the credential.
++                        await lockUserForAdministration(connection, identity.user.id);
++                        await connection.query.updateTable('user')
++                            .set({ mustChangePassword: false })
++                            .where('id', '=', identity.user.id)
++                            .execute();
++                        const bound = this.forConnection(connection);
++                        const response = await bound.handleRequest(request, options);
++                        if (!response.ok)
++                            throw response;
++                        return response;
++                    });
++                }
++                catch (error) {
++                    if (error instanceof Response)
++                        return error;
++                    throw error;
++                }
++            }
++        }
++        return this.handleRequest(request, options);
++    }
++    async handleRequest(request, options) {
+         if (options.onIdentity)
+             this.httpObservers.set(request, options.onIdentity);
+         try {
+@@ -366,24 +449,56 @@ export class Auth {
+             if (credential)
+                 return this.credentialSession(credential);
+         }
+-        const session = await this.auth.api.getSession({
++        const passwordChange = this.options.user?.additionalFields?.mustChangePassword;
++        let accountId;
++        let account;
++        const readAccount = (id) => {
++            if (id !== accountId) {
++                accountId = id;
++                account = this.connection.query
++                    .selectFrom('user')
++                    .select(passwordChange ? ['id', 'disabledAt', 'mustChangePassword'] : ['id', 'disabledAt'])
++                    .where('id', '=', id)
++                    .executeTakeFirst();
++            }
++            return account;
++        };
++        const resolve = () => this.auth.api.getSession({
+             headers,
+             query: {
+                 disableRefresh: options.disableRefresh,
+                 disableCookieCache: options.disableCookieCache,
+             },
+         });
++        const session = passwordChange && options.disableCookieCache && !options.disableRefresh
++            ? await this.sessionAccountChecks.run(readAccount, resolve)
++            : await resolve();
+         if (!session)
+             return null;
+-        const user = await this.connection.query
+-            .selectFrom('user')
+-            .select(['id', 'disabledAt'])
+-            .where('id', '=', session.user.id)
+-            .executeTakeFirst();
++        const user = await readAccount(session.user.id);
+         if (!user || user.disabledAt != null)
+             return null;
++        return passwordChange
++            ? { ...session, user: { ...session.user, mustChangePassword: user.mustChangePassword === true } }
++            : session;
++    }
++    /** Resolve once for the API admission check and the original route's authentication. */
++    async prepareHttpSession(context) {
++        const refresh = matchedRoutes(context).some(({ handler }) => {
++            const guard = this.refreshingGuards.get(findTargetHandler(handler));
++            return guard && !guard.skip?.(context);
++        }) && !(await this.checkCookieWriteOrigin(context));
++        const request = context.req.raw;
++        const session = this.getSession(request.headers, {
++            disableRefresh: !refresh,
++            disableCookieCache: true,
++        });
++        this.httpSessions.set(request, session);
+         return session;
+     }
++    getHttpSession(request, options) {
++        return this.httpSessions.get(request) ?? this.getSession(request.headers, options);
++    }
+     /** The session of an issued credential: its user, unless gone or disabled. */
+     async credentialSession(credential) {
+         const context = await this.auth.$context;
+@@ -601,7 +716,7 @@ export class Auth {
+         return false;
+     }
+     optional(options = {}) {
+-        return async (context, next) => {
++        const handler = async (context, next) => {
+             const originFailure = await this.checkCookieWriteOrigin(context);
+             if (originFailure)
+                 return originFailure;
+@@ -611,7 +726,7 @@ export class Auth {
+             }
+             let auth;
+             try {
+-                auth = await this.getSession(context.req.raw.headers);
++                auth = await this.getHttpSession(context.req.raw);
+             }
+             catch (error) {
+                 if (error instanceof APIError)
+@@ -627,9 +742,11 @@ export class Auth {
+                 return credentialNotAccepted(context);
+             await next();
+         };
++        this.refreshingGuards.set(handler, options);
++        return handler;
+     }
+     required(options = {}) {
+-        return async (context, next) => {
++        const handler = async (context, next) => {
+             const originFailure = await this.checkCookieWriteOrigin(context);
+             if (originFailure)
+                 return originFailure;
+@@ -639,7 +756,7 @@ export class Auth {
+             }
+             let auth;
+             try {
+-                auth = await this.getSession(context.req.raw.headers);
++                auth = await this.getHttpSession(context.req.raw);
+                 // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
+             }
+             catch (error) {
+@@ -674,6 +791,8 @@ export class Auth {
+             }
+             await next();
+         };
++        this.refreshingGuards.set(handler, options);
++        return handler;
+     }
+ }
+ export function createAuthentication(options) {
+diff --git a/dist/server/providers/authentication.js b/dist/server/providers/authentication.js
+index 6d6491c2e3e25c61a29976a598b8fe66385884bc..e899c735deebbfcadff896c0db8b7d52677690ff 100644
+--- a/dist/server/providers/authentication.js
++++ b/dist/server/providers/authentication.js
+@@ -71,7 +71,7 @@ export class AuthenticationProvider extends ServiceProvider {
+                             disableCookieCache: true,
+                         });
+                         // An issued credential, such as an agent's run token, is not the person's own connection.
+-                        return session && !session.credential
++                        return session && !session.credential && session.user.mustChangePassword !== true
+                             ? { userId: session.user.id, sessionId: session.session.id }
+                             : undefined;
+                     }
+diff --git a/dist/server/user-administration.js b/dist/server/user-administration.js
+index 04bb02be32ef3a1d768b5bcea6579d0746b2b120..c6e559665b07232449aa46fab1dd473a38c39518 100644
+--- a/dist/server/user-administration.js
++++ b/dist/server/user-administration.js
+@@ -199,8 +199,10 @@ class DefaultUserAdministrationService {
+             throw new UserAdministrationError('SERVICE_ACCOUNT_NO_PASSWORD', 'A service account has no password; it signs in only with API keys.');
+         const context = await this.options.auth.administrationContext();
+         validatePassword(password, context.password.config);
+-        const hash = await context.password.hash(password);
+         const account = await context.internalAdapter.findCredentialAccount(userId);
++        if (account?.password && await context.password.verify({ hash: account.password, password }))
++            throw new UserAdministrationError('PASSWORD_UNCHANGED', 'The new password must differ from the current password.');
++        const hash = await context.password.hash(password);
+         if (account) {
+             await context.internalAdapter.updatePassword(userId, hash);
+         }

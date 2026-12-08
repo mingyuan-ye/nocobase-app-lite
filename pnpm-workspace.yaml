@@ -30,3 +30,8 @@ trustLockfile: true
 # dependency from stopping the install with a red error before anything is even running.
 # See https://pnpm.io/settings/build#strictdepbuilds.
 strictDepBuilds: false
+
+patchedDependencies:
+  '@nocobase/app-plugin-authentication@2.0.0-beta.29': patches/@nocobase__app-plugin-authentication@2.0.0-beta.29.patch
+  '@nocobase/app-plugin-authorization@1.0.0-beta.44': patches/@nocobase__app-plugin-authorization@1.0.0-beta.44.patch
+  '@nocobase/app-plugin-users@2.0.0-beta.27': patches/@nocobase__app-plugin-users@2.0.0-beta.27.patch

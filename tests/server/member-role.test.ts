@@ -76,6 +76,17 @@ test('saved roles control direct API access while account basics remain usable',
     username: 'membercase',
     password: 'Member-test-123!',
   });
+  expect(
+    (
+      await session.fetch(
+        '/auth/change-password',
+        json({
+          currentPassword: 'Member-test-123!',
+          newPassword: 'Changed-test-123!',
+        }),
+      )
+    ).status,
+  ).toBe(200);
   expect((await session.fetch('/users')).status).toBe(200);
   expect(
     (
@@ -100,7 +111,7 @@ test('saved roles control direct API access while account basics remain usable',
   ).toEqual([]);
   session = await signIn(testApp, {
     username: 'membercase',
-    password: 'Member-test-123!',
+    password: 'Changed-test-123!',
   });
   expect((await session.fetch('/users')).status).toBe(403);
   expect((await session.fetch('/users/me/preferences')).status).toBe(200);
@@ -120,17 +131,6 @@ test('saved roles control direct API access while account basics remain usable',
       )
     ).status,
   ).toBe(403);
-  expect(
-    (
-      await session.fetch(
-        '/auth/change-password',
-        json({
-          currentPassword: 'Member-test-123!',
-          newPassword: 'Changed-test-123!',
-        }),
-      )
-    ).status,
-  ).toBe(200);
   expect((await session.fetch('/auth/sign-out', json({}))).status).toBe(200);
   session = await signIn(testApp, {
     username: 'membercase',

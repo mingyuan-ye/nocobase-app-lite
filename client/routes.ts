@@ -46,6 +46,13 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/reset-password',
   },
   {
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/auth/change-password.js'),
+    name: 'change-password',
+    path: '/change-password',
+  },
+  {
     // Where a command line's sign-in sends the person to approve it (`pages/auth/device.tsx`). Optional rather than
     // required so it renders outside the shell, like the sign-in pages; the page sends a guest to sign in and back.
     auth: 'optional',

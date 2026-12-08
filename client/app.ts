@@ -16,6 +16,7 @@ import {
   SidebarPreferenceProvider,
 } from './layouts/use-sidebar-preference.js';
 import { AppRouter } from './routing/app-router.js';
+import { PASSWORD_CHANGE_REQUIRED } from './routing/password-change-gate.js';
 export function createApp(runtime: AppRuntimeContext): ClientApplication {
   // Outermost, so every provider and page below can translate.
   const AppI18nProvider = ({ children }: PropsWithChildren): ReactElement =>
@@ -31,7 +32,23 @@ export function createApp(runtime: AppRuntimeContext): ClientApplication {
       children,
     );
 
+  const apiEvents = new EventTarget();
   const app = new ClientApplication({
+    fetch: async (input, init) => {
+      const response = await fetch(input, init);
+      if (response.status === 403) {
+        void response
+          .clone()
+          .json()
+          .then((body: { error?: { reason?: string } } | null) => {
+            if (body?.error?.reason === PASSWORD_CHANGE_REQUIRED) {
+              apiEvents.dispatchEvent(new Event(PASSWORD_CHANGE_REQUIRED));
+            }
+          })
+          .catch(() => undefined);
+      }
+      return response;
+    },
     runtime,
     createRenderConfig: (): AppClientRenderConfig =>
       defineAppClientRenderConfig({
@@ -43,6 +60,7 @@ export function createApp(runtime: AppRuntimeContext): ClientApplication {
         ],
         routes: createElement(AppRouter, {
           clientRoutes: runtime.routes,
+          apiEvents,
         }),
       }),
   });
