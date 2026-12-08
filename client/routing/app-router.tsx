@@ -13,10 +13,12 @@ import { filterRouteTree, matchRouteTree } from './route-navigation.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
+import { PasswordChangeGate } from './password-change-gate.js';
 import { SettingsRedirect } from './settings-redirect.js';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
 
 export interface AppRouterProps {
+  readonly apiEvents?: EventTarget;
   readonly clientRoutes: readonly AppClientRegisteredRoute[];
 }
 
@@ -50,7 +52,10 @@ function RequiredPageLayout({
   );
 }
 
-export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
+export function AppRouter({
+  apiEvents,
+  clientRoutes,
+}: AppRouterProps): ReactElement {
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
     const routes = withSettingsShell(clientRoutes);
@@ -66,7 +71,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
     };
   }, [clientRoutes]);
 
-  return (
+  const routes = (
     <Routes>
       <Route
         element={
@@ -115,5 +120,9 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
 
       <Route path='*' element={<Navigate to='/' replace />} />
     </Routes>
+  );
+
+  return (
+    <PasswordChangeGate apiEvents={apiEvents}>{routes}</PasswordChangeGate>
   );
 }

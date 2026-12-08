@@ -27,7 +27,18 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
       }),
       bearer(),
     ],
-    emailAndPassword: { enabled: true, disableSignUp: true, autoSignIn: true },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      autoSignIn: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+    },
+    user: {
+      additionalFields: {
+        mustChangePassword: { type: 'boolean', required: false, input: false },
+      },
+    },
     session: { storeSessionInDatabase: true },
     account: { encryptOAuthTokens: true },
   },

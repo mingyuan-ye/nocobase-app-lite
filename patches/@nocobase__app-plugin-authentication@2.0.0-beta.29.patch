@@ -1,0 +1,99 @@
+diff --git a/dist/server/auth.js b/dist/server/auth.js
+index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..cdf563fb669ce9cef43cc2140c087dfba8cd0ddd 100644
+--- a/dist/server/auth.js
++++ b/dist/server/auth.js
+@@ -5,7 +5,8 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
+ import { openAPI, username, } from 'better-auth/plugins';
+ import { ApiError, apiErrorHandler, apiErrorStatusFromHttp, routeAcceptsScheme, } from '@nocobase/app-server/router';
+ import { databaseAdapter } from './better-auth/database-adapter.js';
+-import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
++import { lockUserForAdministration } from './user-administration.js';
++import { createAuthEndpoint, createAuthMiddleware, getAuthoritativeSessionFromCtx } from 'better-auth/api';
+ import { setSessionCookie } from 'better-auth/cookies';
+ import { z } from 'zod';
+ // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
+@@ -169,6 +170,26 @@ export class Auth {
+                 // Delegate the original middleware with its header/response envelope intact.
+                 before: Object.assign(async (...args) => {
+                     await resetGate(...args);
++                    const [context] = args;
++                    const password = context.body?.newPassword;
++                    const currentPassword = context.body?.currentPassword;
++                    if (config.user?.additionalFields?.mustChangePassword &&
++                        context.path === '/change-password' &&
++                        typeof password === 'string' &&
++                        typeof currentPassword === 'string' &&
++                        Math.max(password.length, currentPassword.length) <= context.context.password.config.maxPasswordLength) {
++                        const session = await getAuthoritativeSessionFromCtx(context);
++                        const account = session && await context.context.internalAdapter.findCredentialAccount(session.user.id);
++                        if (account?.password && await context.context.password.verify({ hash: account.password, password })) {
++                            // Refuse a password guess until the existing credential has been proved.
++                            if (!await context.context.password.verify({ hash: account.password, password: currentPassword }))
++                                throw APIError.from('BAD_REQUEST', { code: 'INVALID_PASSWORD', message: 'Invalid password.' });
++                            throw APIError.from('BAD_REQUEST', {
++                                code: 'PASSWORD_UNCHANGED',
++                                message: 'The new password must differ from the current password.',
++                            });
++                        }
++                    }
+                     return configuredBefore(...args);
+                 }, configuredBefore),
+                 after: Object.assign(async (...args) => {
+@@ -327,6 +348,41 @@ export class Auth {
+         return (resolveClientAddress(request.headers, peer, this.options) ?? undefined);
+     }
+     async handler(request, options = {}) {
++        const { pathname } = new URL(request.url);
++        const base = this.options.basePath ?? '/api/auth';
++        if (this.options.user?.additionalFields?.mustChangePassword &&
++            request.method === 'POST' &&
++            [base, '/api/auth'].some((prefix) => pathname.replace(/\/+$/u, '') === `${prefix}/change-password`)) {
++            const identity = await this.auth.api.getSession({
++                headers: request.headers,
++                query: { disableRefresh: true, disableCookieCache: true },
++            });
++            if (identity) {
++                try {
++                    return await this.connection.transaction(async (connection) => {
++                        // The administration service takes the same lock before reading or updating the credential.
++                        await lockUserForAdministration(connection, identity.user.id);
++                        await connection.query.updateTable('user')
++                            .set({ mustChangePassword: false })
++                            .where('id', '=', identity.user.id)
++                            .execute();
++                        const bound = this.forConnection(connection);
++                        const response = await bound.handleRequest(request, options);
++                        if (!response.ok)
++                            throw response;
++                        return response;
++                    });
++                }
++                catch (error) {
++                    if (error instanceof Response)
++                        return error;
++                    throw error;
++                }
++            }
++        }
++        return this.handleRequest(request, options);
++    }
++    async handleRequest(request, options) {
+         if (options.onIdentity)
+             this.httpObservers.set(request, options.onIdentity);
+         try {
+diff --git a/dist/server/user-administration.js b/dist/server/user-administration.js
+index 04bb02be32ef3a1d768b5bcea6579d0746b2b120..c6e559665b07232449aa46fab1dd473a38c39518 100644
+--- a/dist/server/user-administration.js
++++ b/dist/server/user-administration.js
+@@ -199,8 +199,10 @@ class DefaultUserAdministrationService {
+             throw new UserAdministrationError('SERVICE_ACCOUNT_NO_PASSWORD', 'A service account has no password; it signs in only with API keys.');
+         const context = await this.options.auth.administrationContext();
+         validatePassword(password, context.password.config);
+-        const hash = await context.password.hash(password);
+         const account = await context.internalAdapter.findCredentialAccount(userId);
++        if (account?.password && await context.password.verify({ hash: account.password, password }))
++            throw new UserAdministrationError('PASSWORD_UNCHANGED', 'The new password must differ from the current password.');
++        const hash = await context.password.hash(password);
+         if (account) {
+             await context.internalAdapter.updatePassword(userId, hash);
+         }

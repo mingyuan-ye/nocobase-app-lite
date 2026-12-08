@@ -116,6 +116,7 @@
     "TEMPLATE.md",
     "AGENTS.md",
     ".agents/rules",
+    "patches",
     "CLAUDE.md",
     "playwright.config.ts",
     "scripts/build.mjs",

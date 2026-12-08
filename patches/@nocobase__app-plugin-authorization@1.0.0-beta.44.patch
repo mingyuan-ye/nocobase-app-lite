@@ -1,0 +1,20 @@
+diff --git a/dist/client/settings/permission-workspace.js b/dist/client/settings/permission-workspace.js
+index d05674b4ac9f312b02c0f388516c6d6ff7926f29..f1a5d0ba831dc9bae8eb77a20741fd8ed1c31a79 100644
+--- a/dist/client/settings/permission-workspace.js
++++ b/dist/client/settings/permission-workspace.js
+@@ -55,6 +55,7 @@ const USER_ACTIONS = [
+     { name: 'enable', title: 'settings.enable' },
+     { name: 'revoke-sessions', title: 'settings.revokeSessions' },
+     { name: 'assign-role', title: 'settings.assignRole' },
++    { name: 'reset-password', title: 'settings.resetUserPassword' },
+ ];
+ /**
+  * Actions that let a holder change what others, or they themselves, may do. The server does not limit a holder to
+@@ -80,6 +81,7 @@ const ESCALATION = {
+     'user:*': {
+         'assign-role': 'high',
+         'revoke-sessions': 'sensitive',
++        'reset-password': 'sensitive',
+         disable: 'sensitive',
+     },
+ };

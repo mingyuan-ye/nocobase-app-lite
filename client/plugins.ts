@@ -13,6 +13,7 @@ import { permissionWorkspaceSelection } from './pages/settings/permission-worksp
 import users from '@nocobase/app-plugin-users/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
+import { UserPasswordAction } from './pages/settings/user-password-action.js';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -30,7 +31,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
     pageTitles: pagePermissionTitles,
   }),
   defaultAccess(),
-  users(),
+  users({ editAction: UserPasswordAction }),
   i18n(),
   auditLabels(),
   scheduler(),
