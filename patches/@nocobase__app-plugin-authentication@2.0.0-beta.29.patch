@@ -12,7 +12,7 @@ index 8ebb5b1f08e6d51aa84f21139e22c0249e55cbd1..e6e0243ff7853142d467aafe65cf40b0
              }
              catch (error) {
 diff --git a/dist/server/auth.d.ts b/dist/server/auth.d.ts
-index 9e09e5e87b995b60138548692cbec030b88370fe..de2d30feb75b390ab28debfff8f09843ae7cfcfd 100644
+index 9e09e5e87b995b60138548692cbec030b88370fe..5b843f269521dff36f2218850697efe6a1927fec 100644
 --- a/dist/server/auth.d.ts
 +++ b/dist/server/auth.d.ts
 @@ -37,7 +37,7 @@ export interface IssuedCredential {
@@ -24,16 +24,17 @@ index 9e09e5e87b995b60138548692cbec030b88370fe..de2d30feb75b390ab28debfff8f09843
      session: Session;
      /** Set when the request authenticated with an issued credential rather than a session or an API key. */
      credential?: IssuedCredential;
-@@ -110,6 +110,8 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
+@@ -110,6 +110,9 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
  export declare class Auth {
      private readonly auth;
      private readonly httpObservers;
 +    private readonly httpSessions;
 +    private readonly refreshingGuards;
++    private readonly sessionAccountChecks;
      private readonly connection;
      private readonly options;
      private readonly resetPolicy;
-@@ -136,6 +138,9 @@ export declare class Auth {
+@@ -136,6 +139,9 @@ export declare class Auth {
      passwordResetDiagnosis(): PasswordResetDiagnosis;
      close(): Promise<void>;
      getSession(headers: Headers, options?: GetSessionOptions): Promise<AuthSession>;
@@ -44,15 +45,21 @@ index 9e09e5e87b995b60138548692cbec030b88370fe..de2d30feb75b390ab28debfff8f09843
      private credentialSession;
      /** Protect writes authenticated by a browser cookie, including routes that skip normal session lookup. */
 diff --git a/dist/server/auth.js b/dist/server/auth.js
-index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5dbb887d6d 100644
+index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..8a7a2af26428c9375e5da1c3389afcbfb035bb68 100644
 --- a/dist/server/auth.js
 +++ b/dist/server/auth.js
-@@ -5,9 +5,12 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
+@@ -1,3 +1,4 @@
++import { AsyncLocalStorage } from 'node:async_hooks';
+ import { resolveMailSenderFactory, } from '@nocobase/app-server/mailers';
+ import { createPasswordResetSender } from './reset-sender.js';
+ import { PasswordResetPolicy, resolveClientAddress, } from './password-reset.js';
+@@ -5,9 +6,12 @@ import { APIError, betterAuth, getBaseURL, getOrigin, } from 'better-auth';
  import { openAPI, username, } from 'better-auth/plugins';
  import { ApiError, apiErrorHandler, apiErrorStatusFromHttp, routeAcceptsScheme, } from '@nocobase/app-server/router';
  import { databaseAdapter } from './better-auth/database-adapter.js';
+-import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 +import { lockUserForAdministration } from './user-administration.js';
- import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
++import { createAuthEndpoint, createAuthMiddleware, setShouldSkipSessionRefresh } from 'better-auth/api';
  import { setSessionCookie } from 'better-auth/cookies';
  import { z } from 'zod';
 +import { matchedRoutes } from 'hono/route';
@@ -60,20 +67,39 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
  // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
  const trustedSessionPlugin = {
      id: 'nocobase-trusted-session',
-@@ -72,6 +75,8 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
+@@ -72,6 +76,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
  export class Auth {
      auth;
      httpObservers = new WeakMap();
 +    httpSessions = new WeakMap();
 +    refreshingGuards = new WeakMap();
++    sessionAccountChecks = new AsyncLocalStorage();
      connection;
      options;
      resetPolicy;
-@@ -169,6 +174,29 @@ export class Auth {
+@@ -169,6 +176,47 @@ export class Auth {
                  // Delegate the original middleware with its header/response envelope intact.
                  before: Object.assign(async (...args) => {
                      await resetGate(...args);
 +                    const [context] = args;
++                    const readAccount = this.sessionAccountChecks.getStore();
++                    if (readAccount && context.path === '/get-session') {
++                        // Use Better Auth's request-scoped refresh control after its authoritative store read.
++                        // The endpoint context is request-local; never replace the shared adapter.
++                        const adapter = context.context.internalAdapter;
++                        context.context.internalAdapter = {
++                            ...adapter,
++                            async findSession(token) {
++                                const session = await adapter.findSession(token);
++                                if (session) {
++                                    const user = await readAccount(session.user.id);
++                                    if (!user || user.disabledAt != null || user.mustChangePassword === true)
++                                        await setShouldSkipSessionRefresh(true);
++                                }
++                                return session;
++                            },
++                        };
++                    }
 +                    const password = context.body?.newPassword;
 +                    const currentPassword = context.body?.currentPassword;
 +                    if (config.user?.additionalFields?.mustChangePassword &&
@@ -99,7 +125,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
                      return configuredBefore(...args);
                  }, configuredBefore),
                  after: Object.assign(async (...args) => {
-@@ -327,6 +355,41 @@ export class Auth {
+@@ -327,6 +375,41 @@ export class Auth {
          return (resolveClientAddress(request.headers, peer, this.options) ?? undefined);
      }
      async handler(request, options = {}) {
@@ -141,17 +167,43 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
          if (options.onIdentity)
              this.httpObservers.set(request, options.onIdentity);
          try {
-@@ -375,15 +438,35 @@ export class Auth {
+@@ -366,24 +449,56 @@ export class Auth {
+             if (credential)
+                 return this.credentialSession(credential);
+         }
+-        const session = await this.auth.api.getSession({
++        const passwordChange = this.options.user?.additionalFields?.mustChangePassword;
++        let accountId;
++        let account;
++        const readAccount = (id) => {
++            if (id !== accountId) {
++                accountId = id;
++                account = this.connection.query
++                    .selectFrom('user')
++                    .select(passwordChange ? ['id', 'disabledAt', 'mustChangePassword'] : ['id', 'disabledAt'])
++                    .where('id', '=', id)
++                    .executeTakeFirst();
++            }
++            return account;
++        };
++        const resolve = () => this.auth.api.getSession({
+             headers,
+             query: {
+                 disableRefresh: options.disableRefresh,
+                 disableCookieCache: options.disableCookieCache,
+             },
          });
++        const session = passwordChange && options.disableCookieCache && !options.disableRefresh
++            ? await this.sessionAccountChecks.run(readAccount, resolve)
++            : await resolve();
          if (!session)
              return null;
-+        const passwordChange = this.options.user?.additionalFields?.mustChangePassword;
-         const user = await this.connection.query
-             .selectFrom('user')
+-        const user = await this.connection.query
+-            .selectFrom('user')
 -            .select(['id', 'disabledAt'])
-+            .select(passwordChange ? ['id', 'disabledAt', 'mustChangePassword'] : ['id', 'disabledAt'])
-             .where('id', '=', session.user.id)
-             .executeTakeFirst();
+-            .where('id', '=', session.user.id)
+-            .executeTakeFirst();
++        const user = await readAccount(session.user.id);
          if (!user || user.disabledAt != null)
              return null;
 +        return passwordChange
@@ -178,7 +230,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
      /** The session of an issued credential: its user, unless gone or disabled. */
      async credentialSession(credential) {
          const context = await this.auth.$context;
-@@ -601,7 +684,7 @@ export class Auth {
+@@ -601,7 +716,7 @@ export class Auth {
          return false;
      }
      optional(options = {}) {
@@ -187,7 +239,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
              const originFailure = await this.checkCookieWriteOrigin(context);
              if (originFailure)
                  return originFailure;
-@@ -611,7 +694,7 @@ export class Auth {
+@@ -611,7 +726,7 @@ export class Auth {
              }
              let auth;
              try {
@@ -196,7 +248,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
              }
              catch (error) {
                  if (error instanceof APIError)
-@@ -627,9 +710,11 @@ export class Auth {
+@@ -627,9 +742,11 @@ export class Auth {
                  return credentialNotAccepted(context);
              await next();
          };
@@ -209,7 +261,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
              const originFailure = await this.checkCookieWriteOrigin(context);
              if (originFailure)
                  return originFailure;
-@@ -639,7 +724,7 @@ export class Auth {
+@@ -639,7 +756,7 @@ export class Auth {
              }
              let auth;
              try {
@@ -218,7 +270,7 @@ index 9e9bd1aa2eea48edf68b40d553b782919a5b8fc9..f1619e3edf1370c320fc21915f7dae5d
                  // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
              }
              catch (error) {
-@@ -674,6 +759,8 @@ export class Auth {
+@@ -674,6 +791,8 @@ export class Auth {
              }
              await next();
          };

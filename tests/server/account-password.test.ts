@@ -290,6 +290,44 @@ test('shares one HTTP authentication result and keeps renewal and revocation sem
   }
 });
 
+test('a request refused for a pending password change does not renew the session', async ({
+  app,
+  connection,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const credentials = account('pendingrenewal');
+  const userId = await idOf(await admin.fetch('/users', post(credentials)));
+  const user = await signIn(testApp, credentials);
+  const readExpiry = async () =>
+    (
+      await connection.query
+        .selectFrom('session')
+        .select('expiresAt')
+        .where('userId', '=', userId)
+        .executeTakeFirstOrThrow()
+    ).expiresAt;
+  const original = await readExpiry();
+  const getSession = vi.spyOn(
+    app.container.resolve(authenticationToken),
+    'getSession',
+  );
+  try {
+    // Cross updateAge (60 seconds) while staying inside the session lifetime.
+    vi.setSystemTime(Date.now() + 120_000);
+    const response = await user.fetch('/users');
+    expect(response.status).toBe(403);
+    expect(await statusOf(response)).toMatchObject({
+      error: { reason: 'PASSWORD_CHANGE_REQUIRED' },
+    });
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(await readExpiry()).toEqual(original);
+  } finally {
+    vi.useRealTimers();
+    getSession.mockRestore();
+  }
+});
+
 test('Realtime denies pending accounts on connect and rechecks an existing identity', async ({
   app,
   connection,
