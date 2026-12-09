@@ -2,7 +2,7 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `2.0.0-beta.12`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `2.0.0-beta.13`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。

@@ -44,8 +44,10 @@ client/components/ui/     shadcn/ui primitives; add with the CLI, never hand-wri
 client/hooks/             Hooks shared across features
 client/locales/           Every user-visible string; system/ holds the template's copy
 client/service-provider.ts Client startup: services that boot with the application
+client/overrides/         Pages taken over from plugins; index.ts is generated
 server/routes/            HTTP endpoints
 server/providers/         Services and their lifecycle
+server/overrides/         API routes taken over from plugins or the framework; index.ts is generated
 database/main/migrations/      Schema changes
 database/main/seeds/           Required initial data
 database/main/collections/     Generated Collection artifacts; regenerate, never edit
@@ -102,6 +104,8 @@ Put a package your **server** code (`server/`, `database/`, `cli/`) imports in `
 A preinstalled plugin provides Skills before it is registered. Check its Client, Server and CLI registrations before relying on runtime features. See the [plugin lifecycle](.agents/skills/nocobase-app-development/references/plugins.md).
 
 **Read a plugin's Skill before building what it already does.** Building a permission system, a notification sender, or a job scheduler by hand when a registered plugin already provides one is the most expensive mistake available here. Register and update plugins with `pnpm nocobase plugin register` and `pnpm nocobase plugin update`; customize a plugin's page through its options or an explicitly registered route component override, never by redeclaring its route. `.agents/skills/` is generated output; never edit a file there. See [plugins](.agents/skills/nocobase-app-development/references/plugins.md).
+
+Use `client/overrides/` or `server/overrides/` when taking over a plugin page or API route with `pnpm nocobase plugin eject`. See [plugin overrides](.agents/skills/nocobase-app-development/references/plugin-overrides.md).
 
 ### Running the application
 

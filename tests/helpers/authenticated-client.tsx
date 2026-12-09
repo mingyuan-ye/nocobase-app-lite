@@ -180,7 +180,10 @@ async function renderClient(
     namespaces: {
       '@nocobase/app-plugin-users': users().locales!,
       ...options.namespaces,
-      [packageMetadata.name]: {
+    },
+    application: {
+      namespace: packageMetadata.name,
+      resources: {
         'en-US': async () => ({ default: enUS }),
         'zh-CN': async () => ({ default: zhCN }),
       },

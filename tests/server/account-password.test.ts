@@ -274,14 +274,18 @@ test('shares one HTTP authentication result and keeps renewal and revocation sem
     });
     expect(await readExpiry()).toEqual(original);
 
-    getSession.mockClear();
-    expect((await admin.fetch('/users')).status).toBe(200);
-    expect(getSession).toHaveBeenCalledTimes(1);
-    expect(getSession).toHaveBeenCalledWith(expect.any(Headers), {
-      disableRefresh: false,
-      disableCookieCache: true,
-    });
-    expect(await readExpiry()).not.toEqual(original);
+    for (const route of ['/users', '/authorization/permissionSets']) {
+      const before = await readExpiry();
+      getSession.mockClear();
+      vi.setSystemTime(Date.now() + 120_000);
+      expect((await admin.fetch(route)).status).toBe(200);
+      expect(getSession).toHaveBeenCalledTimes(1);
+      expect(getSession).toHaveBeenCalledWith(expect.any(Headers), {
+        disableRefresh: false,
+        disableCookieCache: true,
+      });
+      expect(await readExpiry()).not.toEqual(before);
+    }
     expect((await admin.fetch('/auth/sign-out', post({}))).status).toBe(200);
     expect((await admin.fetch('/users')).status).toBe(401);
   } finally {
