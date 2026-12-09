@@ -53,15 +53,16 @@ pnpm nocobase skills sync
 
 ## Studio 新项目初始化提示
 
-`v1.0.0` 标签发布后，把以下整段粘贴到 Studio 的“自定义提示”初始化方式。
+把以下整段粘贴到 Studio 新建项目的“根据提示词”初始化方式。提示词使用模板仓库中版本号最大的 `vX.Y.Z` 标签。
 
 ```text
-用 https://github.com/mingyuan-ye/nocobase-app-lite.git 的 v1.0.0 标签初始化当前 Studio 项目。先确认该标签存在，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
+用 https://github.com/mingyuan-ye/nocobase-app-lite.git 中版本号最大的 vX.Y.Z 标签初始化当前 Studio 项目。先用 git ls-remote --tags 列出标签并选定版本号最大的一个，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
 
-把 package.json 的 name 改为符合 npm 命名规则的新项目名，把 displayName、config.example.yml 中的 client.app.title 和 client/config/app.ts 中的默认 title 改为 Studio 新项目的显示名称。运行 pnpm install 生成或更新 pnpm-lock.yaml，确认安装成功并保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
+把 package.json 的 name 改为符合 npm 命名规则的新项目名，并把以下两处模板包名 nocobase-app-lite 改为同一个新项目名：client/runtime.ts 中的 packageName，client/service-provider.ts 中的 name（形如 `<新项目名>/client`）。改完后确认 client、server、database、cli 目录下不再出现 nocobase-app-lite。把 displayName、config.example.yml 中的 client.app.title 和 client/config/app.ts 中的默认 title 改为 Studio 新项目的显示名称。运行 pnpm install 生成或更新 pnpm-lock.yaml，再运行 pnpm test 并确认全部通过（tests/project/template-package-name.test.ts 会检查上述改名），保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
 ```
 
 ## 版本记录
 
+- 待发布：Studio 初始化提示词改用最新版本标签，并补上 `client/runtime.ts`、`client/service-provider.ts` 的包名改名和 `pnpm test` 检查，避免新项目首次部署时因 template-package-name 测试失败而中止。
 - 待发布：侧栏显示应用名称和发布版本，生产页面在停机时显示更新提示，检测到版本变化后倒计时刷新。
 - `v1.2.0`：将官方介绍首页替换为项目概览占位页，移除示例提示词和内置能力展示。
