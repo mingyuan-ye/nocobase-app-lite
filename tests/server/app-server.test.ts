@@ -95,6 +95,7 @@ import authorizationServerPlugin from '@nocobase/app-plugin-authorization/server
 import { createServer as createEmbeddedServer } from '../../server/embedded.ts';
 import { createStandaloneRuntimeScope } from '@nocobase/app-server/node';
 import appRuntime from '../../server/runtime.ts';
+import { runtimeWithoutPlugins } from '../helpers/reduced-runtime.js';
 import serverPlugins from '../../server/plugins.ts';
 import {
   createStandaloneServer,
@@ -332,9 +333,7 @@ describe('app server', () => {
       basePath: '/embedded-app-template-default',
     });
     const resolvedRuntime = await resolveAppRuntime(
-      {
-        ...appRuntime,
-        plugins: defineServerPlugins<AppConfig>([]),
+      runtimeWithoutPlugins({
         routes: [
           defineApiRoutes(() =>
             new Hono().get('/test-runtime', (c) => c.json({ ok: true })),
@@ -344,7 +343,7 @@ describe('app server', () => {
           ...appRuntime.serviceProviders,
           TestRuntimeApplicationProvider,
         ],
-      },
+      }),
       scope,
     );
     const application = createApp({

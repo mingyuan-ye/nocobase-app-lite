@@ -1,0 +1,75 @@
+diff --git a/client/settings/permission-workspace.ts b/client/settings/permission-workspace.ts
+index 7c9847b087d22984f9a6e1eb99d173fbcf88fc36..419dc9e5e488bf7cf5ac1a4cd8ac03647fcbcb50 100644
+--- a/client/settings/permission-workspace.ts
++++ b/client/settings/permission-workspace.ts
+@@ -116,6 +116,7 @@ const USER_ACTIONS: readonly { name: string; title: string }[] = [
+   { name: 'enable', title: 'settings.enable' },
+   { name: 'revoke-sessions', title: 'settings.revokeSessions' },
+   { name: 'assign-role', title: 'settings.assignRole' },
++  { name: 'reset-password', title: 'settings.resetUserPassword' },
+ ];
+ 
+ /**
+@@ -145,6 +146,7 @@ const ESCALATION: Readonly<
+   'user:*': {
+     'assign-role': 'high',
+     'revoke-sessions': 'sensitive',
++    'reset-password': 'sensitive',
+     disable: 'sensitive',
+   },
+ };
+diff --git a/dist/server/extension/http-gateway.js b/dist/server/extension/http-gateway.js
+index 7735f574af551c89ae4476bbe1e6cb60985a4320..bdf9f110d82709af4476e475dc679fae4778946b 100644
+--- a/dist/server/extension/http-gateway.js
++++ b/dist/server/extension/http-gateway.js
+@@ -12,11 +12,12 @@ export function createAuthorizationRoutes(auth, authorization, submission) {
+     // The dispatcher is middleware for every path below `/api/authorization`, not an endpoint, so it declares nothing: a
+     // `describeRoute()` here would apply to every route below it. The provider registers the settings routers it forwards
+     // to with the API documentation (`documentAuthorizationRoutes`), which documents and checks them at their full paths.
+-    routes.all('*', async (context, next) => {
++    const forwards = (path) => authorization.routes
++        .list()
++        .some((route) => path === route || path.startsWith(`${route}/`));
++    routes.all('*', auth.withHttpSessionGuard(async (context, next) => {
+         const path = mountedPath(context);
+-        if (!authorization.routes
+-            .list()
+-            .some((route) => path === route || path.startsWith(`${route}/`)))
++        if (!forwards(path))
+             return next();
+         return authenticate(context, async () => {
+             const dispatch = () => authorization.routes.handle({
+@@ -31,15 +32,15 @@ export function createAuthorizationRoutes(auth, authorization, submission) {
+             if (response)
+                 context.res = await response;
+         });
+-    });
++    }, (context, routePath) => forwards(mountedPath(context, routePath))));
+     return routes;
+ }
+ /** The request path with the mount removed. */
+-function mountedPath(context) {
+-    const wildcard = context.req.routePath.indexOf('*');
++function mountedPath(context, routePath = context.req.routePath) {
++    const wildcard = routePath.indexOf('*');
+     const mount = wildcard === -1
+         ? ''
+-        : context.req.routePath.slice(0, wildcard).replace(/\/$/, '');
++        : routePath.slice(0, wildcard).replace(/\/$/, '');
+     return context.req.path.slice(mount.length) || '/';
+ }
+ /** The request carrying this request's id, so a settings router answers with the same one. */
+diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
+index 2596ab0036dbe78e49c9860038d295413ca19d8f..1792dad0518359db20eeede3dcf0c1b5c6e28286 100644
+--- a/dist/server/route-kit.js
++++ b/dist/server/route-kit.js
+@@ -311,7 +311,8 @@ export { requireSettings, submitSettingsMutation };
+ export { AUTHORIZATION_ERROR_DOMAIN };
+ /** Requires a signed-in identity, including a scoped key checked against its scope. */
+ export function requireAuthorization(container) {
+-    return every(container.resolve(authenticationToken).required({ scopedKeys: true }), container.resolve(authorizationToken).middleware());
++    const auth = container.resolve(authenticationToken);
++    return auth.withHttpSessionGuard(every(auth.required({ scopedKeys: true }), container.resolve(authorizationToken).middleware()));
+ }
+ /** Requires a settings grant before validating the endpoint's input. */
+ export function settingsGuard(id, action) {

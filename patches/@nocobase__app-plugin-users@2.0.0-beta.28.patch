@@ -1,0 +1,262 @@
+diff --git a/client/pages/users/use-user-form.ts b/client/pages/users/use-user-form.ts
+index 5ff23bc191613d233ce03a9f101f7f414a940ec3..52f2807e76d2d604564b4090e9a1975b7b779709 100644
+--- a/client/pages/users/use-user-form.ts
++++ b/client/pages/users/use-user-form.ts
+@@ -167,6 +167,7 @@ export interface UserFormState<
+   readonly formId: string;
+   /** The user being edited, as `GET /users/:userId` returned it, extra fields included. */
+   readonly user: TUser | undefined;
++  readonly dirty: boolean;
+   /** The current values: the plugin's fields and those `extraFields` adds. */
+   readonly values: UserFormValues & TExtra;
+   /** Changes one field, as a control does, which makes the form unsaved. */
+@@ -463,6 +464,7 @@ export function useUserForm<
+     userId,
+     formId,
+     user: initial,
++    dirty,
+     values: fields,
+     setValue: change,
+     field: (name) => ({
+diff --git a/client/pages/users/user-form-components.tsx b/client/pages/users/user-form-components.tsx
+index d7d7ac88907485fbd7f6702843c033c2be56b192..08fb731b3e424eef1a0c09538f950eb73d59e12f 100644
+--- a/client/pages/users/user-form-components.tsx
++++ b/client/pages/users/user-form-components.tsx
+@@ -278,9 +278,11 @@ export function UserFormFrame<
+ >({
+   form,
+   children,
++  editAction,
+ }: {
+   readonly form: UserFormState<TUser, TExtra>;
+   readonly children?: ReactNode;
++  readonly editAction?: ReactNode;
+ }): ReactElement {
+   const { t } = useTranslation(USERS_NAMESPACE);
+   const { creating, formId, frame } = form;
+@@ -341,6 +343,7 @@ export function UserFormFrame<
+         footer={actions}
+       >
+         {body}
++        {editAction}
+         <ConfirmAction
+           open={frame.roleRemoval.open}
+           title={t('management.revokeRoleTitle', { name: form.values.name })}
+diff --git a/client/pages/users/user-form.tsx b/client/pages/users/user-form.tsx
+index 2dbfc5afa5d517f22ab3aea04db576e39e80bec1..fd3f74c06d8c60129aaf699064bf539937504993 100644
+--- a/client/pages/users/user-form.tsx
++++ b/client/pages/users/user-form.tsx
+@@ -6,18 +6,40 @@ import {
+   type ManagedUser,
+ } from '@nocobase/app-plugin-users/client';
+ import { useTranslation } from '@nocobase/i18n/client';
+-import type { ReactElement } from 'react';
++import type { ComponentType, ReactElement } from 'react';
+ import { useParams } from 'react-router';
+ 
+ /** The user this form edits: what `GET /users/:userId` returns. Widen it with the fields an application's routes add. */
+ type User = ManagedUser;
+ 
+-function UserFormContent(): ReactElement {
++interface UserFormProps {
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
++}
++
++function UserFormContent({
++  editAction: EditAction,
++}: UserFormProps): ReactElement {
+   // The plugin's namespace, written out so that an application's locale checks see these keys are the plugin's.
+   const { t } = useTranslation('@nocobase/app-plugin-users');
+   const form = useUserForm<User>();
+   return (
+-    <UserFormFrame form={form}>
++    <UserFormFrame
++      form={form}
++      editAction={
++        form.user &&
++        !form.frame.loading &&
++        !form.frame.loadError &&
++        EditAction ? (
++          <EditAction
++            userId={form.user.id}
++            disabled={form.frame.busy || form.dirty}
++          />
++        ) : undefined
++      }
++    >
+       <UserFormTextField
+         form={form}
+         name='name'
+@@ -56,8 +78,8 @@ function UserFormContent(): ReactElement {
+  * email, a password when creating, and the roles of each role scope. It closes back to its parent route and refreshes
+  * the list through the parent's `<Outlet context={{ reload }} />` when one is given.
+  */
+-export default function UserForm(): ReactElement {
++export default function UserForm(props: UserFormProps = {}): ReactElement {
+   const { userId } = useParams();
+   // A fresh form for every user, so nothing typed for one carries over to the next.
+-  return <UserFormContent key={userId ?? '$new'} />;
++  return <UserFormContent key={userId ?? '$new'} {...props} />;
+ }
+diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
+index 3510061228c36551b3df5d8b22d024b753b50994..a92118c8812a0610a13e91c86a80574467bd040e 100644
+--- a/client/pages/users/user-list-components.tsx
++++ b/client/pages/users/user-list-components.tsx
+@@ -35,7 +35,7 @@ const PHONE_PLUS =
+ const SELECT_CONTENT =
+   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
+ 
+-/** A user's name, linking to the Edit user drawer when the viewer may change the user or their roles. */
++/** A user's name, linking to the Edit user drawer when the viewer may edit the user, assign roles or reset the password. */
+ export function UserName({
+   user,
+ }: {
+@@ -43,8 +43,9 @@ export function UserName({
+ }): ReactElement {
+   const canUpdate = useUserPermission('update', user.id);
+   const canAssign = useUserPermission('assign-role', user.id);
++  const canResetPassword = useUserPermission('reset-password', user.id);
+   const location = useLocation();
+-  return canUpdate || canAssign ? (
++  return canUpdate || canAssign || canResetPassword ? (
+     <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
+       {user.name}
+     </RecordLink>
+diff --git a/client/plugin.ts b/client/plugin.ts
+index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dd7df8f17a81f3a365c79555d02488fb03caf7f4 100644
+--- a/client/plugin.ts
++++ b/client/plugin.ts
+@@ -5,14 +5,21 @@ import {
+   type AppClientPluginFactory,
+ } from '@nocobase/app-client/plugins';
+ 
++import { createElement, type ComponentType } from 'react';
++
+ import locales from './locales/index.js';
+ import { UserLocaleProvider } from './locale-provider.js';
+-import routes, { INVITE_ROUTE_ID } from './routes.js';
++import routes, { INVITE_ROUTE_ID, USER_EDIT_ROUTE_ID } from './routes.js';
+ import serviceProviders from './service-provider.js';
+ 
+ export interface UsersClientOptions {
+   /** Replaces the invitation page, for example to match the application's own sign-in pages. */
+   readonly inviteComponentLoader?: AppClientRouteComponentLoader;
++  /** Renders an independent action below a loaded user's profile form. */
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
+ }
+ 
+ /**
+@@ -33,15 +40,25 @@ const users: AppClientPluginFactory<UsersClientOptions> =
+       },
+     ]),
+     routes,
+-    routeComponentOverrides: (options) =>
+-      options.inviteComponentLoader
++    routeComponentOverrides: ({ inviteComponentLoader, editAction }) => [
++      ...(inviteComponentLoader
++        ? [{ routeId: INVITE_ROUTE_ID, componentLoader: inviteComponentLoader }]
++        : []),
++      ...(editAction
+         ? [
+             {
+-              routeId: INVITE_ROUTE_ID,
+-              componentLoader: options.inviteComponentLoader,
++              routeId: USER_EDIT_ROUTE_ID,
++              componentLoader: async () => {
++                const { default: UserForm } =
++                  await import('./pages/users/user-form.js');
++                return {
++                  default: () => createElement(UserForm, { editAction }),
++                };
++              },
+             },
+           ]
+-        : [],
++        : []),
++    ],
+   });
+ 
+ export default users;
+diff --git a/dist/client/pages/users/user-form.d.ts b/dist/client/pages/users/user-form.d.ts
+index 82ce6f241cb564464eb340887df7e4e12f1a8489..0a10ab1b0bfefbe4eb8fc99f6857672ff3fcf0db 100644
+--- a/dist/client/pages/users/user-form.d.ts
++++ b/dist/client/pages/users/user-form.d.ts
+@@ -1,8 +1,11 @@
+-import type { ReactElement } from 'react';
++import type { ComponentType, ReactElement } from 'react';
+ /**
+  * The New user dialog (a route without `:userId`) and the Edit user drawer (a route with `:userId`): name, username,
+  * email, a password when creating, and the roles of each role scope. It closes back to its parent route and refreshes
+  * the list through the parent's `<Outlet context={{ reload }} />` when one is given.
+  */
+-export default function UserForm(): ReactElement;
++export default function UserForm(props?: { readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }> }): ReactElement;
+ //# sourceMappingURL=user-form.d.ts.map
+\ No newline at end of file
+diff --git a/dist/client/plugin.d.ts b/dist/client/plugin.d.ts
+index 8dd67a0b98e68d0f8346f4247e499a383de36747..6b257dec7bbafaeefabbd2f265d45dbe74f79ba6 100644
+--- a/dist/client/plugin.d.ts
++++ b/dist/client/plugin.d.ts
+@@ -1,7 +1,13 @@
+ import { type AppClientRouteComponentLoader, type AppClientPluginFactory } from '@nocobase/app-client/plugins';
++import type { ComponentType } from 'react';
+ export interface UsersClientOptions {
+     /** Replaces the invitation page, for example to match the application's own sign-in pages. */
+     readonly inviteComponentLoader?: AppClientRouteComponentLoader;
++  /** Renders an independent action below a loaded user's profile form. */
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
+ }
+ /**
+  * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
+diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
+index 297da209e5ebcfa7486dfe2b6d284e6dfa36b82a..25c4efe245af0918f8f15eb70360af4d9846285c 100644
+--- a/dist/server/route-kit.js
++++ b/dist/server/route-kit.js
+@@ -24,7 +24,8 @@ export { requireUserAction } from './routes/support.js';
+  * anonymous request learns nothing else about the route.
+  */
+ export function requireSignIn(container) {
+-    return every(container.resolve(authenticationToken).required(), container.resolve(authorizationToken).middleware());
++    const auth = container.resolve(authenticationToken);
++    return auth.withHttpSessionGuard(every(auth.required(), container.resolve(authorizationToken).middleware()));
+ }
+ /**
+  * Requires `action` on the user the path's `:userId` names, or on every user when `target` is `'*'`, before the request's
+diff --git a/dist/server/services/users.js b/dist/server/services/users.js
+index 2d658b53630d8daa430dc4bebc545abb32b14b0d..47fb5159e5b6f81ae9633ab3160c36d7cc7e90d5 100644
+--- a/dist/server/services/users.js
++++ b/dist/server/services/users.js
+@@ -136,6 +136,10 @@ class DefaultUserManagementService {
+         const user = await this.transaction(async (connection) => {
+             const users = this.services.users.withConnection(connection);
+             const created = await users.create(input);
++            await connection.query.updateTable('user')
++                .set({ mustChangePassword: true })
++                .where('id', '=', created.id)
++                .execute();
+             for (const [key, value] of Object.entries(submitted)) {
+                 await this.requireScope(key, 400).replace(created.id, value, connection);
+             }
+@@ -251,6 +255,10 @@ class DefaultUserManagementService {
+         await this.transaction(async (connection) => {
+             await lockUserForAdministration(connection, userId);
+             await this.assertCanAdminister(userId, actorId, 'reset-password', connection);
++            await connection.query.updateTable('user')
++                .set({ mustChangePassword: true })
++                .where('id', '=', userId)
++                .execute();
+             await this.services.users
+                 .withConnection(connection)
+                 .resetPassword(userId, password);
