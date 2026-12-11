@@ -5,6 +5,7 @@ import { Navigate, useLocation } from 'react-router';
 
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
+import { FieldError } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { AuthFormStatus } from '#extensions/nocobase-auth-forms/form-parts';
@@ -19,6 +20,11 @@ export default function ChangePasswordPage(): ReactElement | null {
   const { t } = useTranslation();
   const [busy, setBusy] = useState<'change' | 'signOut'>();
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{
+    currentPassword?: string;
+    newPassword?: string;
+    confirmation?: string;
+  }>({});
   const inFlight = useRef(false);
 
   if (isPending && !session) return null;
@@ -39,7 +45,10 @@ export default function ChangePasswordPage(): ReactElement | null {
     );
   }
 
-  const run = async (operation: 'change' | 'signOut', passwords?: FormData) => {
+  const run = async (
+    operation: 'change' | 'signOut',
+    passwords?: { currentPassword: string; newPassword: string },
+  ) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(operation);
@@ -50,20 +59,8 @@ export default function ChangePasswordPage(): ReactElement | null {
         : t('account.signOutFailed');
     try {
       if (operation === 'change' && passwords) {
-        const currentPassword = passwords.get('currentPassword');
-        const newPassword = passwords.get('newPassword');
-        if (
-          typeof currentPassword !== 'string' ||
-          typeof newPassword !== 'string'
-        )
-          return;
-        if (newPassword !== passwords.get('confirmation')) {
-          setError(t('auth.passwordMismatch'));
-          return;
-        }
         const result = await client.changePassword({
-          currentPassword,
-          newPassword,
+          ...passwords,
           revokeOtherSessions: true,
         });
         if (result.error) {
@@ -94,7 +91,32 @@ export default function ChangePasswordPage(): ReactElement | null {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void run('change', new FormData(event.currentTarget));
+    if (inFlight.current) return;
+    const form = new FormData(event.currentTarget);
+    const readPassword = (name: string) => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value : '';
+    };
+    const currentPassword = readPassword('currentPassword');
+    const newPassword = readPassword('newPassword');
+    const confirmation = readPassword('confirmation');
+    const required = t('formFeedback.required');
+    const errors = {
+      currentPassword: currentPassword ? undefined : required,
+      newPassword:
+        newPassword.length >= 8 && newPassword.length <= 128
+          ? undefined
+          : t('password.length'),
+      confirmation: !confirmation
+        ? required
+        : confirmation !== newPassword
+          ? t('auth.passwordMismatch')
+          : undefined,
+    };
+    setError('');
+    setFieldErrors(errors);
+    if (Object.values(errors).every((message) => message === undefined))
+      void run('change', { currentPassword, newPassword });
   };
 
   return (
@@ -111,9 +133,16 @@ export default function ChangePasswordPage(): ReactElement | null {
             name='currentPassword'
             type='password'
             autoComplete='current-password'
-            required
+            aria-required='true'
+            aria-invalid={Boolean(fieldErrors.currentPassword)}
+            aria-describedby={
+              fieldErrors.currentPassword ? 'currentPasswordError' : undefined
+            }
             disabled={Boolean(busy)}
           />
+          <FieldError id='currentPasswordError'>
+            {fieldErrors.currentPassword}
+          </FieldError>
         </div>
         <div className='space-y-2'>
           <Label htmlFor='newPassword'>{t('auth.newPassword')}</Label>
@@ -122,12 +151,18 @@ export default function ChangePasswordPage(): ReactElement | null {
             name='newPassword'
             type='password'
             autoComplete='new-password'
-            minLength={8}
-            maxLength={128}
-            aria-describedby='passwordPolicy'
-            required
+            aria-required='true'
+            aria-invalid={Boolean(fieldErrors.newPassword)}
+            aria-describedby={
+              fieldErrors.newPassword
+                ? 'passwordPolicy newPasswordError'
+                : 'passwordPolicy'
+            }
             disabled={Boolean(busy)}
           />
+          <FieldError id='newPasswordError'>
+            {fieldErrors.newPassword}
+          </FieldError>
           <p id='passwordPolicy' className='text-sm text-muted-foreground'>
             {t('password.policy')}
           </p>
@@ -139,9 +174,16 @@ export default function ChangePasswordPage(): ReactElement | null {
             name='confirmation'
             type='password'
             autoComplete='new-password'
-            required
+            aria-required='true'
+            aria-invalid={Boolean(fieldErrors.confirmation)}
+            aria-describedby={
+              fieldErrors.confirmation ? 'confirmationError' : undefined
+            }
             disabled={Boolean(busy)}
           />
+          <FieldError id='confirmationError'>
+            {fieldErrors.confirmation}
+          </FieldError>
         </div>
         <div className='flex flex-wrap gap-3'>
           <PendingButton

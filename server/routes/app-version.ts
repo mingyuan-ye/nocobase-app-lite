@@ -37,6 +37,7 @@ export const appVersionRoutes = defineApiRoutes<Application>(async (app) => {
       summary: 'Read the running application version',
       operationId: 'getAppVersion',
       security: [],
+      'x-agent-read-opt-out': 'Used by the browser to detect new releases.',
       responses: { '200': dataResponse(z.string().nullable()) },
     }),
     (context) =>

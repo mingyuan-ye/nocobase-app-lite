@@ -73,9 +73,6 @@ test('an administrator resets a password and a member changes it before using th
     await expect(
       member.getByRole('heading', { name: /^(修改密码|Change password)$/u }),
     ).toBeVisible();
-    if (evidence)
-      await member.screenshot({ path: `${evidence}/first-login-password.png` });
-
     await member.goto(`${base}/me/preferences`);
     await expect(member).toHaveURL(`${base}/change-password`);
     await expect(
@@ -97,6 +94,12 @@ test('an administrator resets a password and a member changes it before using th
 
     await login(member, name, initial);
     await expect(member).toHaveURL(`${base}/change-password`);
+    await changePassword(member, initial, 'short');
+    await expect(
+      member.getByRole('alert').filter({ hasText: /8[～–]128/u }),
+    ).toBeVisible();
+    if (evidence)
+      await member.screenshot({ path: `${evidence}/first-login-password.png` });
     await changePassword(member, initial, personalized);
     await expect(member).toHaveURL((url) =>
       [base, `${base}/`].includes(url.href),
@@ -109,6 +112,15 @@ test('an administrator resets a password and a member changes it before using th
       .click();
     await expect(
       page.getByLabel(/^(临时密码|Temporary password)$/u),
+    ).toBeVisible();
+    await page
+      .getByLabel(/^(临时密码|Temporary password)$/u)
+      .fill('x'.repeat(129));
+    await page
+      .getByRole('button', { name: /^(重置密码|Reset password)$/u })
+      .click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /8[～–]128/u }),
     ).toBeVisible();
     if (evidence)
       await page.screenshot({ path: `${evidence}/admin-reset-password.png` });

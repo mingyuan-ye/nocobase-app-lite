@@ -11,6 +11,7 @@ import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
+import { FieldError } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
@@ -39,7 +40,14 @@ export function UserPasswordAction({
     event.preventDefault();
     if (disabled) return;
     const password = new FormData(event.currentTarget).get('password');
-    if (typeof password !== 'string') return;
+    if (
+      typeof password !== 'string' ||
+      password.length < 8 ||
+      password.length > 128
+    ) {
+      setError(t('password.length'));
+      return;
+    }
     setError('');
     try {
       const succeeded = await submission.run(
@@ -74,12 +82,16 @@ export function UserPasswordAction({
               name='password'
               type='password'
               autoComplete='new-password'
-              minLength={8}
-              maxLength={128}
-              required
+              aria-required='true'
+              aria-invalid={Boolean(error)}
               disabled={disabled || submission.submitting}
-              aria-describedby={`${passwordId}-hint`}
+              aria-describedby={
+                error
+                  ? `${passwordId}-hint ${passwordId}-error`
+                  : `${passwordId}-hint`
+              }
             />
+            <FieldError id={`${passwordId}-error`}>{error}</FieldError>
             <p
               id={`${passwordId}-hint`}
               className='text-sm text-muted-foreground'
@@ -87,11 +99,6 @@ export function UserPasswordAction({
               {t('password.resetHint')}
             </p>
           </div>
-          {error && (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          )}
           <div className='flex flex-wrap gap-2'>
             <PendingButton
               type='submit'

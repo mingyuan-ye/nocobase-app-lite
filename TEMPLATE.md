@@ -2,12 +2,12 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `2.0.0-beta.13`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.1`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
 
-已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`。原先只安装的 `knowledge`、`notification-web-push`、`template-print`、`table-views`、`verification` 也已移除。原模板的“流程管理”仅有引导和空状态，精简模板在接入真实业务流程时再添加管理页面。
+已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config`。原先只安装的 `knowledge`、`notification-web-push`、`template-print`、`table-views`、`verification` 也已移除。原模板的“流程管理”仅有引导和空状态，精简模板在接入真实业务流程时再添加管理页面。
 
 新项目默认使用简体中文和浅色主题。访客自助注册默认关闭，管理员可在“用户”中创建账号，或配置邮件发送后发出邀请。数据库默认使用 PostgreSQL，运行 `pnpm nocobase config init --dialect postgres` 后，在 `config.yml` 中填写实际连接。若本地项目使用 SQLite，初始化时改用 `--dialect sqlite`，示例配置也保留了 SQLite 注释。
 
@@ -44,12 +44,13 @@ pnpm nocobase skills sync
 | `api-keys`                                       | 为外部系统提供受权限约束的 API 访问                |
 | `authz-sharing-rules`、`authz-restriction-rules` | 共享记录或进一步限制数据访问                       |
 | `database-explorer`、`foundation`                | 数据库浏览和插件清单                               |
+| `config`                                         | 通过受权限控制的 API 修改应用配置，并保存到数据库  |
 
 ## 跟进官方模板升级
 
 1. 按应用内的 [模板升级 Skill](.agents/skills/nocobase-app-upgrade/SKILL.md) 选择目标版本，在独立目录准备新官方模板。对照旧官方模板和当前精简模板，识别上游更新与团队改动。
 2. 在新模板上重放本页的插件裁剪。先用 `pnpm nocobase package remove <完整包名> --dry-run` 查看影响，再执行删除并清理专用源码、配置及测试。保留项目概览首页，并恢复简体中文、浅色、关闭注册和 PostgreSQL 默认值，然后运行 `pnpm nocobase skills sync`。
-3. 对比裁剪前后的差异，核对依赖、锁文件、插件注册与页面，保留已有应用的业务代码和已执行迁移。重新运行 `pnpm test`、`pnpm typecheck`、`pnpm lint`、`pnpm build --target linux-x64 --node-version 24 --tar`，并在本地 PostgreSQL 验证登录和系统设置后更新基线。
+3. 对比裁剪前后的差异，核对依赖、锁文件、插件注册与页面，保留已有应用的业务代码和已执行迁移。运行 `pnpm check` 和 `pnpm build --target linux-x64 --node-version 24 --tar`，并在本地 PostgreSQL 验证登录、系统设置、管理员重置密码和首次登录改密后更新基线。
 
 ## Studio 新项目初始化提示
 
@@ -63,6 +64,7 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
+- 待发布：同步官方模板 `3.0.0-beta.1`，沿用八个插件，并让重置密码与首次改密表单按当前语言显示密码长度错误。
 - 待发布：Studio 初始化提示词改用最新版本标签，并补上 `client/runtime.ts`、`client/service-provider.ts` 的包名改名和 `pnpm test` 检查，避免新项目首次部署时因 template-package-name 测试失败而中止。
 - 待发布：侧栏显示应用名称和发布版本，生产页面在停机时显示更新提示，检测到版本变化后倒计时刷新。
 - `v1.2.0`：将官方介绍首页替换为项目概览占位页，移除示例提示词和内置能力展示。
