@@ -23,6 +23,7 @@ const zhCN: AppResource = {
     current: '当前密码',
     temporary: '临时密码',
     policy: '请输入 8～128 个字符，并使用与当前密码不同的新密码。',
+    length: '请输入 8～128 个字符。',
     unchanged: '新密码不能与当前密码相同。',
     invalidCurrent: '当前密码不正确。',
     changeFailed: '无法修改密码，请重试。',

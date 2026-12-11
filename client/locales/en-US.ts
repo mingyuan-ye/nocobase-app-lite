@@ -29,6 +29,7 @@ const enUS = {
     current: 'Current password',
     temporary: 'Temporary password',
     policy: 'Use 8–128 characters and choose a different password.',
+    length: 'Use 8–128 characters.',
     unchanged: 'Choose a password different from the current one.',
     invalidCurrent: 'The current password is incorrect.',
     changeFailed: 'Could not change your password. Try again.',
