@@ -46,6 +46,14 @@ pnpm nocobase skills sync
 | `database-explorer`、`foundation`                | 数据库浏览和插件清单                               |
 | `config`                                         | 通过受权限控制的 API 修改应用配置，并保存到数据库  |
 
+## 开发指引与项目记忆
+
+[AGENTS.md](AGENTS.md) 限制在 8 KB 以内。按任务从索引进入 [开发规则](docs/development/) 和应用专用规则。升级模板时保留索引、大小与链接检查、测试脚本和本项目已填写的记忆。
+
+新项目从 [.nb-studio/memory/](.nb-studio/memory/) 的三份骨架起步。实现者按文件内说明补充模块调用关系、已跑通的测试命令和可复现的坑。修改时更新 `modified`，只保留核实过的事实，不写任务过程或敏感信息。用 `studio-memory` 的 `scripts/check.mjs` 校验后随代码提交。
+
+开发时用 `pnpm test:changed` 检查本地改动，传入 `origin/main` 可包含分支提交。需要全量验证时，交付前运行一次 `pnpm test:summary`。终端显示失败用例、统计和日志路径。每次运行将完整日志和 JSON 结果写入 `storage/test-results/` 下的独立目录，测试失败返回非零退出码。详见 [测试命令](.nb-studio/memory/test-commands.md)。
+
 ## 跟进官方模板升级
 
 1. 按应用内的 [模板升级 Skill](.agents/skills/nocobase-app-upgrade/SKILL.md) 选择目标版本，在独立目录准备新官方模板。对照旧官方模板和当前精简模板，识别上游更新与团队改动。
@@ -64,6 +72,7 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
+- 待发布（合并后打下一个次版本标签）：精简开发入口，保留按需阅读的完整规则，加入三份项目记忆骨架、关联测试和全量测试摘要命令。
 - 待发布：同步官方模板 `3.0.0-beta.1`，沿用八个插件，并让重置密码与首次改密表单按当前语言显示密码长度错误。
 - 待发布：Studio 初始化提示词改用最新版本标签，并补上 `client/runtime.ts`、`client/service-provider.ts` 的包名改名和 `pnpm test` 检查，避免新项目首次部署时因 template-package-name 测试失败而中止。
 - 待发布：侧栏显示应用名称和发布版本，生产页面在停机时显示更新提示，检测到版本变化后倒计时刷新。

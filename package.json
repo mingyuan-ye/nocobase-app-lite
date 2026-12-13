@@ -114,13 +114,16 @@
     "README.MD",
     "TEMPLATE.md",
     "AGENTS.md",
+    "docs/development",
+    ".nb-studio/memory",
     ".agents/rules",
     "patches",
     "CLAUDE.md",
     "playwright.config.ts",
     "scripts/build.mjs",
     "scripts/check-packages.mjs",
-    "scripts/lint-ui.mjs"
+    "scripts/lint-ui.mjs",
+    "scripts/test-summary.mjs"
   ],
   "browserslist": {
     "production": [
@@ -188,6 +191,8 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest run",
+    "test:changed": "vitest run --changed",
+    "test:summary": "node scripts/test-summary.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --pass-with-no-tests",

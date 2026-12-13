@@ -10,9 +10,9 @@ const appRoot = path.resolve(
 
 /**
  * Every agent loads `AGENTS.md` on every start, so its size is a cost paid on every task. It used to grow with each
- * change that documented itself there; the detail now lives in `.agents/rules/` and is read on demand through links.
+ * change that documented itself there. Keep detailed guidance behind links.
  */
-const AGENTS_MD_LIMIT_BYTES = 32 * 1024;
+const AGENTS_MD_LIMIT_BYTES = 8 * 1024;
 
 const rulesDirectory = path.join(appRoot, '.agents', 'rules');
 const skillsDirectory = path.join(appRoot, '.agents', 'skills');
@@ -59,14 +59,19 @@ function isInside(parent: string, child: string): boolean {
 }
 
 const agentsMd = path.join(appRoot, 'AGENTS.md');
-const documents = [agentsMd, ...listMarkdownFiles(rulesDirectory)];
+const documents = [
+  agentsMd,
+  path.join(appRoot, 'TEMPLATE.md'),
+  ...listMarkdownFiles(rulesDirectory),
+  ...listMarkdownFiles(path.join(appRoot, 'docs', 'development')),
+];
 
 describe('AGENTS.md', () => {
   it('stays within the size every agent can afford to load on start', () => {
     const size = statSync(agentsMd).size;
     expect(
       size,
-      `AGENTS.md is ${size} bytes, over the ${AGENTS_MD_LIMIT_BYTES}-byte limit. Move the detail into .agents/rules/<topic>.md and link it from the index in AGENTS.md; keep only the rules that apply everywhere in AGENTS.md itself.`,
+      `AGENTS.md is ${size} bytes, over the ${AGENTS_MD_LIMIT_BYTES}-byte limit. Move details to docs/development/ or .agents/rules/ and link them from AGENTS.md.`,
     ).toBeLessThanOrEqual(AGENTS_MD_LIMIT_BYTES);
   });
 
@@ -85,7 +90,7 @@ describe('AGENTS.md', () => {
     ).toEqual([]);
   });
 
-  it('has no broken links in AGENTS.md or .agents/rules/', () => {
+  it('resolves links in the template and development guidance', () => {
     // `.agents/skills/` is written by `pnpm nocobase skills sync` during install, so its links can only be checked once
     // it exists; every other target is a committed file of this application.
     const checkSkills = existsSync(skillsDirectory);
