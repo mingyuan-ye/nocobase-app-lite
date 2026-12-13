@@ -114,6 +114,8 @@
     "README.MD",
     "TEMPLATE.md",
     "AGENTS.md",
+    "docs/development",
+    ".nb-studio/memory",
     ".agents/rules",
     "patches",
     "CLAUDE.md",

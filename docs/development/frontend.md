@@ -1,0 +1,15 @@
+# Frontend development
+
+## Pages and routes
+
+Declare every page in `client/routes.ts` — business pages with `defineAppRoutes()`, administration pages with `defineSystemSettingsRoutes()`, whose paths are relative to `/settings`, and pages where each person configures their own account with `definePersonalSettingsRoutes()`, relative to `/me` — and keep its component behind a lazy `componentLoader` whose module default-exports it. Never write the deployment base path such as `/main` into a route — the runtime restores it. `auth` controls browser navigation only and is not server security. Declare `navigation` on the route to put it in a menu, and always declare `authz` on the first page of every path; the page id identifies stored page grants, so changing it requires migrating the grants that reference it. Every new independent detail/edit page follows the [navigation pattern](../../.agents/skills/nocobase-app-development/references/frontend/references/page.md), including a parent during loading/errors and mobile return; omit duplicate page back links under the shell. Read [pages and routes](../../.agents/skills/nocobase-app-development/references/frontend/references/page.md), and [overlays](../../.agents/skills/nocobase-app-development/references/frontend/references/overlay.md) before implementing dialogs, drawers or close guards.
+
+Every route listed as a page permission needs a localized display name: use its existing navigation/breadcrumb title, or add its application route name to `client/pages/settings/page-permission-titles.ts` for an overlay or other page with no title metadata. Do not add breadcrumbs/menus just to label an overlay. Run `tests/client/page-permission-titles.test.ts`; it requires non-empty English/Chinese labels and rejects missing or stale mappings. Never rename route/permission ids or change `authz` to fix display text.
+
+## Components and styling
+
+Import with the package-local `#components/...` and `#extensions/...` specifiers; never add a Vite alias or TypeScript `paths` mapping for them. Use shadcn/ui: check `client/components/ui/` first and add a missing primitive with `yes n | pnpm exec shadcn add <name>` rather than writing your own. Style only with the semantic Tailwind tokens, never hard-coded colors, and keep visual consistency application-wide: change the design tokens in `client/theme/themes/*.css` rather than restyling one page. This template's components, primitives and styling details are in [.agents/rules/components.md](../../.agents/rules/components.md).
+
+## User-facing text
+
+Every string a user reads goes through a translation key. Write the application's copy in `client/locales/en-US.ts` and `zh-CN.ts`, never in `client/locales/system/`, which a template upgrade replaces; extend a shared group by spreading it first. To reword a plugin's string, add an `overrides` block keyed by that plugin's package name in your locale file; do not edit the plugin. See [frontend copy](../../.agents/skills/nocobase-app-development/references/frontend/references/i18n.md) and [internationalization](../../.agents/skills/nocobase-app-development/references/i18n.md).
