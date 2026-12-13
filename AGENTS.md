@@ -7,7 +7,7 @@ This is a NocoBase 3 application. Use the local [development Skill](.agents/skil
 - `pnpm install` installs dependencies and syncs Skills. Read the [CLI rules](.agents/skills/nocobase-app-development/references/cli.md) before any `pnpm nocobase` command, including `pnpm nocobase skills sync` for stale Skills. Respect database safety refusals.
 - Follow [setup](README.MD#getting-started) before `pnpm dev`. Use the printed `Local:` URL with its base path. Build with `pnpm build` and run with `pnpm start`.
 - Start with `pnpm test:changed` for local edits or `pnpm test:changed origin/main` for a branch. Explicitly run tests for files read outside the import graph, e.g. `pnpm test tests/project/agents-md.test.ts` for this guide.
-- Scope checks to the change and consumers. When full Vitest coverage is required, run `pnpm test:summary` once before delivery and inspect failures in the indicated log. Keep long output in files. See [test commands](.nb-studio/memory/test-commands.md).
+- Scope checks to the change and consumers. When the full Vitest suite is required, run `pnpm test:summary` once before delivery and inspect failures in the indicated log. Keep long output in files. See [test commands](.nb-studio/memory/test-commands.md).
 
 ## Where things go
 

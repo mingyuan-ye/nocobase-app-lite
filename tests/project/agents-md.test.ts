@@ -61,6 +61,7 @@ function isInside(parent: string, child: string): boolean {
 const agentsMd = path.join(appRoot, 'AGENTS.md');
 const documents = [
   agentsMd,
+  path.join(appRoot, 'TEMPLATE.md'),
   ...listMarkdownFiles(rulesDirectory),
   ...listMarkdownFiles(path.join(appRoot, 'docs', 'development')),
 ];
@@ -89,7 +90,7 @@ describe('AGENTS.md', () => {
     ).toEqual([]);
   });
 
-  it('resolves links in AGENTS.md, .agents/rules/ and docs/development/', () => {
+  it('resolves links in the template and development guidance', () => {
     // `.agents/skills/` is written by `pnpm nocobase skills sync` during install, so its links can only be checked once
     // it exists; every other target is a committed file of this application.
     const checkSkills = existsSync(skillsDirectory);

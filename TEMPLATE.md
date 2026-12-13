@@ -52,7 +52,7 @@ pnpm nocobase skills sync
 
 新项目从 [.nb-studio/memory/](.nb-studio/memory/) 的三份骨架起步。实现者按文件内说明补充模块调用关系、已跑通的测试命令和可复现的坑。修改时更新 `modified`，只保留核实过的事实，不写任务过程或敏感信息。用 `studio-memory` 的 `scripts/check.mjs` 校验后随代码提交。
 
-开发时用 `pnpm test:changed` 检查本地改动，传入 `origin/main` 可包含分支提交。需要全量验证时，交付前运行一次 `pnpm test:summary`，终端查看失败用例与统计，按提示打开完整日志。详见 [测试命令](.nb-studio/memory/test-commands.md)。
+开发时用 `pnpm test:changed` 检查本地改动，传入 `origin/main` 可包含分支提交。需要全量验证时，交付前运行一次 `pnpm test:summary`。终端显示失败用例、统计和日志路径。每次运行将完整日志和 JSON 结果写入 `storage/test-results/` 下的独立目录，测试失败返回非零退出码。详见 [测试命令](.nb-studio/memory/test-commands.md)。
 
 ## 跟进官方模板升级
 
