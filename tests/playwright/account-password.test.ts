@@ -108,6 +108,10 @@ test('an administrator resets a password and a member changes it before using th
     await login(member, name, initial);
     await expect(member).toHaveURL(`${base}/change-password`);
     await changePassword(member, initial, 'short');
+    await expect(member.locator('input[name="newPassword"]')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await expect(
       member.getByRole('alert').filter({ hasText: /8[～–]128/u }),
     ).toBeVisible();
@@ -126,12 +130,10 @@ test('an administrator resets a password and a member changes it before using th
     await expect(
       page.getByLabel(/^(临时密码|Temporary password)$/u),
     ).toBeVisible();
-    await page
-      .getByLabel(/^(临时密码|Temporary password)$/u)
-      .fill('x'.repeat(129));
-    await page
-      .getByRole('button', { name: /^(重置密码|Reset password)$/u })
-      .click();
+    const temporary = page.getByLabel(/^(临时密码|Temporary password)$/u);
+    await temporary.fill('x'.repeat(129));
+    await temporary.press('Enter');
+    await expect(temporary).toHaveAttribute('aria-invalid', 'true');
     await expect(
       page.getByRole('alert').filter({ hasText: /8[～–]128/u }),
     ).toBeVisible();

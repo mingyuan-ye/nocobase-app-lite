@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { FieldError } from '#components/ui/field';
@@ -124,7 +125,11 @@ export default function ChangePasswordPage(): ReactElement | null {
       title={t('password.changeTitle')}
       description={t('password.required')}
     >
-      <form className='space-y-4' onSubmit={submit}>
+      <FeedbackForm
+        className='space-y-4'
+        onSubmit={submit}
+        submitting={busy === 'change'}
+      >
         {error && <AuthFormStatus type='error'>{error}</AuthFormStatus>}
         <div className='space-y-2'>
           <Label htmlFor='currentPassword'>{t('password.current')}</Label>
@@ -203,7 +208,7 @@ export default function ChangePasswordPage(): ReactElement | null {
             {t(busy === 'signOut' ? 'account.signingOut' : 'account.signOut')}
           </Button>
         </div>
-      </form>
+      </FeedbackForm>
     </AuthPage>
   );
 }

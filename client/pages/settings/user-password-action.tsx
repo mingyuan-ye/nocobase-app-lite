@@ -11,6 +11,7 @@ import {
 import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { FieldError } from '#components/ui/field';
@@ -73,7 +74,11 @@ export function UserPasswordAction({
   return (
     <section className='mt-6 space-y-3 border-t pt-4'>
       {open ? (
-        <form className='space-y-3' onSubmit={(event) => void submit(event)}>
+        <FeedbackForm
+          className='space-y-3'
+          onSubmit={submit}
+          submitting={submission.submitting}
+        >
           <div className='space-y-2'>
             <Label htmlFor={passwordId}>{t('password.temporary')}</Label>
             <Input
@@ -119,7 +124,7 @@ export function UserPasswordAction({
               {t('password.cancel')}
             </Button>
           </div>
-        </form>
+        </FeedbackForm>
       ) : (
         <Button
           type='button'
