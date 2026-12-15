@@ -1,0 +1,418 @@
+diff --git a/client/pages/users/use-user-form.ts b/client/pages/users/use-user-form.ts
+index 81461f0783270e3b89e64bf628a4e4ae086127b6..a9aea2d8fd6b9a438b7d3db8b019ce8c9d862638 100644
+--- a/client/pages/users/use-user-form.ts
++++ b/client/pages/users/use-user-form.ts
+@@ -272,6 +272,7 @@ export interface UserFormState<
+   readonly formId: string;
+   /** The user being edited, as `GET /users/:userId` returned it, extra fields included. */
+   readonly user: TUser | undefined;
++  readonly dirty: boolean;
+   /** The current values: the plugin's fields and those `extraFields` adds. */
+   readonly values: UserFormValues & TExtra;
+   /** Changes one field, as a control does, which makes the form unsaved. */
+@@ -645,6 +646,7 @@ export function useUserForm<
+     userId,
+     formId,
+     user: initial,
++    dirty,
+     values: fields,
+     setValue: change,
+     field: (name) => ({
+diff --git a/client/pages/users/user-form-components.tsx b/client/pages/users/user-form-components.tsx
+index 26364e8d4aa4f44b9c28898beff8aad2b6fb1c6a..c05aacaf768d0df621ff6d30fc0c2f56d4c96647 100644
+--- a/client/pages/users/user-form-components.tsx
++++ b/client/pages/users/user-form-components.tsx
+@@ -315,9 +315,11 @@ export function UserFormFrame<
+ >({
+   form,
+   children,
++  editAction,
+ }: {
+   readonly form: UserFormState<TUser, TExtra>;
+   readonly children?: ReactNode;
++  readonly editAction?: ReactNode;
+ }): ReactElement {
+   const { t } = useTranslation(USERS_NAMESPACE);
+   const { creating, formId, frame } = form;
+@@ -419,6 +421,7 @@ export function UserFormFrame<
+         footer={actions}
+       >
+         {body}
++        {editAction}
+         <ConfirmAction
+           open={frame.roleRemoval.open}
+           title={t('management.revokeRoleTitle', { name: form.values.name })}
+diff --git a/client/pages/users/user-form.tsx b/client/pages/users/user-form.tsx
+index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f17f038194 100644
+--- a/client/pages/users/user-form.tsx
++++ b/client/pages/users/user-form.tsx
+@@ -6,18 +6,40 @@ import {
+   type ManagedUser,
+ } from '@nocobase/app-plugin-users/client';
+ import { useTranslation } from '@nocobase/i18n/client';
+-import type { ReactElement } from 'react';
++import type { ComponentType, ReactElement } from 'react';
+ import { useParams } from 'react-router';
+ 
+ /** The user this form edits: what `GET /users/:userId` returns. Widen it with the fields an application's routes add. */
+ type User = ManagedUser;
+ 
+-function UserFormContent(): ReactElement {
++interface UserFormProps {
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
++}
++
++function UserFormContent({
++  editAction: EditAction,
++}: UserFormProps): ReactElement {
+   // The plugin's namespace, written out so that an application's locale checks see these keys are the plugin's.
+   const { t } = useTranslation('@nocobase/app-plugin-users');
+   const form = useUserForm<User>();
+   return (
+-    <UserFormFrame form={form}>
++    <UserFormFrame
++      form={form}
++      editAction={
++        form.user &&
++        !form.frame.loading &&
++        !form.frame.loadError &&
++        EditAction ? (
++          <EditAction
++            userId={form.user.id}
++            disabled={form.frame.busy || form.dirty}
++          />
++        ) : undefined
++      }
++    >
+       <UserFormTextField
+         form={form}
+         name='name'
+@@ -65,8 +87,8 @@ function UserFormContent(): ReactElement {
+  * email, a password when creating, and the roles of each role scope. It closes back to its parent route and refreshes
+  * the list through the parent's `<Outlet context={{ reload }} />` when one is given.
+  */
+-export default function UserForm(): ReactElement {
++export default function UserForm(props: UserFormProps = {}): ReactElement {
+   const { userId } = useParams();
+   // A fresh form for every user, so nothing typed for one carries over to the next.
+-  return <UserFormContent key={userId ?? '$new'} />;
++  return <UserFormContent key={userId ?? '$new'} {...props} />;
+ }
+diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
+index ef11e45e72334fc97f7df5c31320623b674707bf..57ad1a267711da103d6ff0c14b995b65a4282810 100644
+--- a/client/pages/users/user-list-components.tsx
++++ b/client/pages/users/user-list-components.tsx
+@@ -62,7 +62,7 @@ const PHONE_PLUS =
+ const SELECT_CONTENT =
+   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
+ 
+-/** A user's name, linking to the Edit user drawer when the viewer may change the user or their roles. */
++/** A user's name, linking to the Edit user drawer when the viewer may edit the user, assign roles or reset the password. */
+ export function UserName({
+   user,
+ }: {
+@@ -70,8 +70,9 @@ export function UserName({
+ }): ReactElement {
+   const canUpdate = useUserPermission('edit');
+   const canAssign = useUserPermission('assignRole');
++  const canReset = useUserPermission('resetPassword');
+   const location = useLocation();
+-  return canUpdate || canAssign ? (
++  return canUpdate || canAssign || canReset ? (
+     <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
+       {user.name}
+     </RecordLink>
+diff --git a/client/plugin.ts b/client/plugin.ts
+index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dd7df8f17a81f3a365c79555d02488fb03caf7f4 100644
+--- a/client/plugin.ts
++++ b/client/plugin.ts
+@@ -5,14 +5,21 @@ import {
+   type AppClientPluginFactory,
+ } from '@nocobase/app-client/plugins';
+ 
++import { createElement, type ComponentType } from 'react';
++
+ import locales from './locales/index.js';
+ import { UserLocaleProvider } from './locale-provider.js';
+-import routes, { INVITE_ROUTE_ID } from './routes.js';
++import routes, { INVITE_ROUTE_ID, USER_EDIT_ROUTE_ID } from './routes.js';
+ import serviceProviders from './service-provider.js';
+ 
+ export interface UsersClientOptions {
+   /** Replaces the invitation page, for example to match the application's own sign-in pages. */
+   readonly inviteComponentLoader?: AppClientRouteComponentLoader;
++  /** Renders an independent action below a loaded user's profile form. */
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
+ }
+ 
+ /**
+@@ -33,15 +40,25 @@ const users: AppClientPluginFactory<UsersClientOptions> =
+       },
+     ]),
+     routes,
+-    routeComponentOverrides: (options) =>
+-      options.inviteComponentLoader
++    routeComponentOverrides: ({ inviteComponentLoader, editAction }) => [
++      ...(inviteComponentLoader
++        ? [{ routeId: INVITE_ROUTE_ID, componentLoader: inviteComponentLoader }]
++        : []),
++      ...(editAction
+         ? [
+             {
+-              routeId: INVITE_ROUTE_ID,
+-              componentLoader: options.inviteComponentLoader,
++              routeId: USER_EDIT_ROUTE_ID,
++              componentLoader: async () => {
++                const { default: UserForm } =
++                  await import('./pages/users/user-form.js');
++                return {
++                  default: () => createElement(UserForm, { editAction }),
++                };
++              },
+             },
+           ]
+-        : [],
++        : []),
++    ],
+   });
+ 
+ export default users;
+diff --git a/dist/client/pages/users/user-form.d.ts b/dist/client/pages/users/user-form.d.ts
+index 82ce6f241cb564464eb340887df7e4e12f1a8489..0a10ab1b0bfefbe4eb8fc99f6857672ff3fcf0db 100644
+--- a/dist/client/pages/users/user-form.d.ts
++++ b/dist/client/pages/users/user-form.d.ts
+@@ -1,8 +1,11 @@
+-import type { ReactElement } from 'react';
++import type { ComponentType, ReactElement } from 'react';
+ /**
+  * The New user dialog (a route without `:userId`) and the Edit user drawer (a route with `:userId`): name, username,
+  * email, a password when creating, and the roles of each role scope. It closes back to its parent route and refreshes
+  * the list through the parent's `<Outlet context={{ reload }} />` when one is given.
+  */
+-export default function UserForm(): ReactElement;
++export default function UserForm(props?: { readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }> }): ReactElement;
+ //# sourceMappingURL=user-form.d.ts.map
+\ No newline at end of file
+diff --git a/dist/client/plugin.d.ts b/dist/client/plugin.d.ts
+index 8dd67a0b98e68d0f8346f4247e499a383de36747..6b257dec7bbafaeefabbd2f265d45dbe74f79ba6 100644
+--- a/dist/client/plugin.d.ts
++++ b/dist/client/plugin.d.ts
+@@ -1,7 +1,13 @@
+ import { type AppClientRouteComponentLoader, type AppClientPluginFactory } from '@nocobase/app-client/plugins';
++import type { ComponentType } from 'react';
+ export interface UsersClientOptions {
+     /** Replaces the invitation page, for example to match the application's own sign-in pages. */
+     readonly inviteComponentLoader?: AppClientRouteComponentLoader;
++  /** Renders an independent action below a loaded user's profile form. */
++  readonly editAction?: ComponentType<{
++    readonly userId: string;
++    readonly disabled: boolean;
++  }>;
+ }
+ /**
+  * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
+diff --git a/dist/server/route-kit.d.ts b/dist/server/route-kit.d.ts
+index 604df9210819705b9d5fb962cffa72f6804f42df..4111d310bffe54d11d0915c5391488bd1daa3793 100644
+--- a/dist/server/route-kit.d.ts
++++ b/dist/server/route-kit.d.ts
+@@ -19,6 +19,7 @@ import { type AuthorizedContext } from './routes/support.js';
+ import { type ManagedUser, type UserManagementService } from './tokens.js';
+ export * from './routes/schemas.js';
+ export { requireUserAction } from './routes/support.js';
++export declare function requireSignInSession(): MiddlewareHandler<AuthEnv>;
+ /**
+  * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
+  * the caller's authorization context (`authz`). A route's handlers get it from the kit's middleware; the route file
+diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
+index 82d77187e9b6cdb0891ff27c340c453d4f02d768..3a0b336745734afb1010278cb4f818c439c4731e 100644
+--- a/dist/server/route-kit.js
++++ b/dist/server/route-kit.js
+@@ -20,6 +20,22 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
+ import { userManagementServiceToken, } from './tokens.js';
+ export * from './routes/schemas.js';
+ export { requireUserAction } from './routes/support.js';
++// Preferences require a human session even when the optional API Keys plugin is installed.
++export function requireSignInSession() {
++  return async (context, next) => {
++    const key = context.req.header('x-api-key');
++    if (key && context.get('auth')?.session.token === key) {
++      return apiErrorHandler(new ApiError({
++        status: 'PERMISSION_DENIED',
++        reason: 'API_KEY_SESSION_FORBIDDEN',
++        domain: 'apiKeys',
++        message: 'This operation requires a signed-in session.',
++      }), context);
++    }
++    await next();
++  };
++}
++
+ /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
+ export function toDirectoryUser(user) {
+     return {
+@@ -40,7 +56,8 @@ export function toDirectoryUser(user) {
+  * anonymous request learns nothing else about the route.
+  */
+ export function requireSignIn(container, options = {}) {
+-    return every(container.resolve(authenticationToken).required(options), container.resolve(authorizationToken).middleware());
++    const auth = container.resolve(authenticationToken);
++    return auth.withHttpSessionGuard(every(auth.required(options), container.resolve(authorizationToken).middleware()));
+ }
+ /**
+  * Check availability before validation. PATCH selects the policies it actually
+diff --git a/dist/server/routes/preferences/list.js b/dist/server/routes/preferences/list.js
+index c177fb560cb8aab2fbf7cad620e1e06472c86b75..b11d6cba261b2719ee220c941ccf5f3a703e8b0f 100644
+--- a/dist/server/routes/preferences/list.js
++++ b/dist/server/routes/preferences/list.js
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { apiErrorResponse, apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+diff --git a/dist/server/routes/preferences/remove.js b/dist/server/routes/preferences/remove.js
+index e52c298d8de6e546a84fac618b13b079b6d2df3c..b68af7fde497a56e88cb2d4477a00d1518ff436a 100644
+--- a/dist/server/routes/preferences/remove.js
++++ b/dist/server/routes/preferences/remove.js
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { apiValidator, cliRoute, defineApiRoutes, describeRoute, emptyResponse, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+diff --git a/dist/server/routes/preferences/set.js b/dist/server/routes/preferences/set.js
+index 77d311677bc5a0b81cd882e46708f6990d838a98..83f6f2fe7f2b20448bf422ef08de136bf30cc5b3 100644
+--- a/dist/server/routes/preferences/set.js
++++ b/dist/server/routes/preferences/set.js
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { apiErrorResponse, apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+diff --git a/dist/server/routes/preferences/update.js b/dist/server/routes/preferences/update.js
+index 1d815d18b37b92341d062f991d2a60a0250daa3a..825aaf767470bcd708576435c5e02d14aa9ee779 100644
+--- a/dist/server/routes/preferences/update.js
++++ b/dist/server/routes/preferences/update.js
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+diff --git a/dist/server/services/users.js b/dist/server/services/users.js
+index bc2e09bf449927b8b732a485e322fa60c71b272c..057563b13622cc278b86ec3934e81e5ef02d983e 100644
+--- a/dist/server/services/users.js
++++ b/dist/server/services/users.js
+@@ -189,6 +189,10 @@ class DefaultUserManagementService {
+         const user = await this.transaction(async (connection) => {
+             const users = this.services.users.withConnection(connection);
+             const created = await users.create(input);
++            await connection.query.updateTable('user')
++                .set({ mustChangePassword: true })
++                .where('id', '=', created.id)
++                .execute();
+             // The create action has no record scope. Check the separate assignRole
+             // policy against the new account before committing any requested roles.
+             if (Object.keys(submitted).length)
+@@ -346,6 +350,10 @@ class DefaultUserManagementService {
+             await this.services.users
+                 .withConnection(connection)
+                 .resetPassword(userId, password);
++            await connection.query.updateTable('user')
++                .set({ mustChangePassword: true })
++                .where('id', '=', userId)
++                .execute();
+         });
+     }
+     async revokeSessions(userId, actorId) {
+diff --git a/package.json b/package.json
+index 29d05c54d0df1fef01816b265eb9dd14fdad41fc..e3a3169dd2fa33806827f5b224d81883a10c1e9b 100644
+--- a/package.json
++++ b/package.json
+@@ -163,6 +163,9 @@
+     "vitest": "^4.1.10"
+   },
+   "peerDependenciesMeta": {
++    "@nocobase/app-plugin-api-keys": {
++      "optional": true
++    },
+     "@nocobase/app-plugin-notification": {
+       "optional": true
+     }
+diff --git a/server/route-kit.ts b/server/route-kit.ts
+index b8e57bc24be8e910a768e44a6222435d2e31b5ec..4f1d80b9baebcc2cce01e0dc789ab11e8b88f34e 100644
+--- a/server/route-kit.ts
++++ b/server/route-kit.ts
+@@ -54,6 +54,22 @@ import {
+ 
+ export * from './routes/schemas.js';
+ export { requireUserAction } from './routes/support.js';
++// Preferences require a human session even when the optional API Keys plugin is installed.
++export function requireSignInSession(): MiddlewareHandler<AuthEnv> {
++  return async (context, next) => {
++    const key = context.req.header('x-api-key');
++    if (key && context.get('auth')?.session.token === key) {
++      return apiErrorHandler(new ApiError({
++        status: 'PERMISSION_DENIED',
++        reason: 'API_KEY_SESSION_FORBIDDEN',
++        domain: 'apiKeys',
++        message: 'This operation requires a signed-in session.',
++      }), context);
++    }
++    await next();
++  };
++}
++
+ 
+ /**
+  * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
+diff --git a/server/routes/preferences/list.ts b/server/routes/preferences/list.ts
+index 2429352d62a372f673cf391c439ccfec79c6c188..a90e107547a1e6568372c8e75a8191128cb4df79 100644
+--- a/server/routes/preferences/list.ts
++++ b/server/routes/preferences/list.ts
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+ import {
+diff --git a/server/routes/preferences/remove.ts b/server/routes/preferences/remove.ts
+index 774b79d1d16533398394b6a82c2f3735fb19af4a..4460a536f05eedd355ef27bcf564ddfb8b972445 100644
+--- a/server/routes/preferences/remove.ts
++++ b/server/routes/preferences/remove.ts
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+ import {
+diff --git a/server/routes/preferences/set.ts b/server/routes/preferences/set.ts
+index a17fc9806ac90e7d77af6eb40313b78b3265a9d1..98a8e07b96767041d099a9d833d5ec48dc539f43 100644
+--- a/server/routes/preferences/set.ts
++++ b/server/routes/preferences/set.ts
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+ import {
+diff --git a/server/routes/preferences/update.ts b/server/routes/preferences/update.ts
+index 9c534056f76164cd1cb0477a2a4f49714ff72fcf..4eaf12004aeacd51e71d2b4088daaf94643488c2 100644
+--- a/server/routes/preferences/update.ts
++++ b/server/routes/preferences/update.ts
+@@ -1,4 +1,4 @@
+-import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
++import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+ import {
