@@ -283,6 +283,13 @@ test('one operator sees reset only for the in-scope account in the list and draw
   ]);
   const { username } = await createAccount(page, role);
   const operator = await browser.newPage();
+  const capture = async (file: string) => {
+    if (evidence)
+      await operator.screenshot({
+        path: `${evidence}/${file}.png`,
+        animations: 'disabled',
+      });
+  };
   try {
     await login(operator, username, initial, '/settings/users');
     await expect(operator).toHaveURL(`${base}/change-password`);
@@ -296,17 +303,19 @@ test('one operator sees reset only for the in-scope account in the list and draw
       });
     const first = row('Account A');
     const second = row('Account B');
+    const actions = first.getByRole('button', { name: /Account A/u });
+    await expect(actions).toBeVisible();
     await expect(second).toBeVisible();
     // With reset as the only action, the out-of-scope row has no menu or editor link.
     await expect(second.getByRole('button')).toHaveCount(0);
     await expect(second.getByRole('link', { name: 'Account B' })).toHaveCount(
       0,
     );
-    await first.getByRole('button', { name: /Account A/u }).click();
+    await actions.click();
     await expect(
       operator.getByRole('menuitem', { name: resetLabel }),
     ).toBeVisible();
-    if (evidence) await operator.screenshot({ path: `${evidence}/list.png` });
+    await capture('list');
     await operator.keyboard.press('Escape');
 
     await first.getByRole('link', { name: 'Account A' }).click();
@@ -315,14 +324,12 @@ test('one operator sees reset only for the in-scope account in the list and draw
     const button = drawer.getByRole('button', { name: resetLabel });
     await expect(name).toHaveValue('Account A');
     await expect(button).toBeVisible();
-    if (evidence)
-      await operator.screenshot({ path: `${evidence}/drawer-a.png` });
+    await capture('drawer-a');
 
     await operator.goto(`${base}/settings/users/${denied.id}/edit`);
     await expect(name).toHaveValue('Account B');
     await expect(button).toHaveCount(0);
-    if (evidence)
-      await operator.screenshot({ path: `${evidence}/drawer-b.png` });
+    await capture('drawer-b');
     const response = await post(operator, `users/${denied.id}/resetPassword`, {
       password: reset,
     });
