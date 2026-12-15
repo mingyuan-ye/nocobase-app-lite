@@ -1,7 +1,7 @@
 {
   "name": "nocobase-app-lite",
   "displayName": "nocobase-app-lite",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "3.0.0-beta.1",
+    "defaultTemplateVersion": "3.0.0-beta.4",
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",

@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { Hono } from 'hono';
+import { requireSignInSession } from '@nocobase/app-plugin-users/server/route-kit';
+import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import { expect, vi } from 'vitest';
 import type {
   AppWebSocket,
@@ -67,6 +70,26 @@ async function statusOf(response: Response) {
   } | null;
   return result;
 }
+
+test('preferences reject a key-backed identity and allow an independent sign-in session', async () => {
+  const router = new Hono<AuthEnv>();
+  const token = randomUUID();
+  router.use(async (context, next) => {
+    context.set('auth', { session: { token } } as AuthEnv['Variables']['auth']);
+    await next();
+  });
+  router.get('/', requireSignInSession(), (context) => context.body(null, 204));
+  const denied = await router.request('/', { headers: { 'x-api-key': token } });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+  });
+  expect((await router.request('/')).status).toBe(204);
+  expect(
+    (await router.request('/', { headers: { 'x-api-key': randomUUID() } }))
+      .status,
+  ).toBe(204);
+});
 
 test('enforces the exact password gate while preserving the three session routes', async ({
   testApp,
@@ -152,10 +175,11 @@ test('authorizes reset independently and revokes the old session on success', as
   expect((await request(path, post({ password: changed }))).status).toBe(401);
 
   const sets = app.container.resolve(authorizationToken).permissionSets;
-  const resource = { type: 'user', id: '*' };
+  const resource = { type: 'resource', id: 'users' };
+  const policy = { type: 'composite', scopes: { user: 'allRecords' } } as const;
   await sets.create({
     key: 'password-operator',
-    grants: [{ resource, actions: [{ action: 'read' }] }],
+    grants: [{ resource, actions: [{ action: 'view', policy }] }],
   });
   await sets.assign({
     id: randomUUID(),
@@ -168,7 +192,13 @@ test('authorizes reset independently and revokes the old session on success', as
   await sets.update('password-operator', {
     key: 'password-operator',
     grants: [
-      { resource, actions: [{ action: 'read' }, { action: 'reset-password' }] },
+      {
+        resource,
+        actions: [
+          { action: 'view', policy },
+          { action: 'resetPassword', policy },
+        ],
+      },
     ],
   });
   for (const [password, reason] of [

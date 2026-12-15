@@ -4,8 +4,10 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { UsersClient } from '@nocobase/app-plugin-users/client';
+import {
+  UsersClient,
+  useUserPermission,
+} from '@nocobase/app-plugin-users/client';
 import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
@@ -22,10 +24,7 @@ export function UserPasswordAction({
   readonly userId: string;
   readonly disabled: boolean;
 }): ReactElement | null {
-  const { can } = useCan({
-    resource: { type: 'user', id: userId },
-    action: 'reset-password',
-  });
+  const can = useUserPermission('resetPassword');
   const { t } = useTranslation(APP_NS);
   const api = useApiClient();
   const toaster = useToaster();

@@ -23,6 +23,7 @@ i18n:
 #     max: 600
 #     window: 1m
 
+# Give each process its own audit log directory and file prefix.
 # Audit collection is off without destinations. With a destination it defaults to enabled.
 # autoDetect defaults to false, so only explicitly declared operations are recorded.
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
@@ -75,6 +76,41 @@ client:
     # Defaults apply only when no valid browser-local choice is saved.
     defaultColorScheme: light
     # defaultTheme: compact # ID from client/theme/theme-presets.ts
+    # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
+    # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
+    # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
+    # top-level app.publicOrigin is set.
+    # logo: /assets/custom-logo.svg
+    # logo:
+    #   light: /assets/logo.png
+    #   dark: /assets/logo-dark.png
+    #   mark: /assets/logo-mark.png
+    #   markDark: /assets/logo-mark-dark.png
+    # The browser tab's icon. It replaces index.html's <link rel="icon"> elements, recognized only in that ordinary
+    # spelling, or is added after <head> when there is none.
+    # favicon: /assets/favicon.svg
+    # watermark: true # the NocoBase geometry behind the content; off by default once logo is set
+  # Where the System settings entry is: sidebar (bottom of the sidebar, the default), header (beside the account
+  # menu) or none (no entry; /settings still opens). enabled: false removes the /settings pages altogether.
+  systemSettings:
+    entry: sidebar
+    # enabled: true
+  layout:
+    # The default footer shows the application name and version. Use compact for one line, false to hide it,
+    # or supply your own title, subtitle and optional link.
+    # sidebarFooter: default
+    # sidebarFooter:
+    #   title: Acme Cloud
+    #   subtitle: Internal platform v3.2
+    #   href: https://example.com # optional; makes the title a link
+    # How the system and personal settings menus group their categories: collapsible (headings that fold, the
+    # default), grouped (static headings, always open) or submenu (each category an entry with its icon over an
+    # indented list; in the icon-only sidebar each category opens its entries in a popover).
+    settingsMenuStyle: collapsible
+    # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
+    # the sidebar's ground, with the page as a raised card beside it).
+    sidebarVariant: sidebar
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not
@@ -191,6 +227,25 @@ database:
     #     autoRun: false
     # An existing database another system owns sets schemaManagement: external and runs no tasks. Its titles,
     # descriptions and relations are read from database/<connection>/metadata/<name>.json unless metadataStore says otherwise.
+
+# File storage. The built-in local disk keeps files under storage/. Add an object storage disk here and point
+# default at it to store new files there. Remove the comment markers to enable this example. Leave credentials out to use the AWS SDK's default
+# chain, such as an IAM role. For Alibaba Cloud OSS use driver: oss with region: oss-<region> and
+# credentials.accessKeyId / credentials.accessKeySecret.
+# drive:
+#   default: s3
+#   disks:
+#     s3:
+#       driver: s3
+#       bucket: my-bucket
+#       region: us-east-1
+#       # endpoint: https://s3.example.com # For an S3-compatible service; set forcePathStyle: true if it needs it.
+#       forcePathStyle: false
+#       visibility: private
+#       maxFileSizeMb: 20
+#       credentials:
+#         accessKeyId: replace-with-the-access-key-id
+#         secretAccessKey: replace-with-the-secret-access-key
 
 # Optional backup settings. Disk exclusions are relative to a named filesystem Drive disk.
 # backup:

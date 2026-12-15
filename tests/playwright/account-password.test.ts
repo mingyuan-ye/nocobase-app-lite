@@ -46,6 +46,19 @@ async function post(page: Page, path: string, data: unknown) {
   });
 }
 
+test('a fresh browser sees a light Chinese sign-in page with registration disabled', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(base + '/register');
+  await expect(page).toHaveURL(base + '/login');
+  await expect(
+    page.getByRole('button', { name: '登录', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /注册/u })).toHaveCount(0);
+  await expect(page.locator('html')).toHaveClass(/\blight\b/u);
+});
+
 test('an administrator resets a password and a member changes it before using the app', async ({
   browser,
   page,
@@ -159,8 +172,15 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
           key: role,
           grants: [
             {
-              resource: { type: 'user', id: '*' },
-              actions: actions.map((action) => ({ action })),
+              resource: { type: 'page', id: 'settings.users' },
+              actions: [{ action: 'access' }],
+            },
+            {
+              resource: { type: 'resource', id: 'users' },
+              actions: actions.map((action) => ({
+                action,
+                policy: { type: 'composite', scopes: { user: 'allRecords' } },
+              })),
             },
           ],
         })
@@ -172,7 +192,7 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
     const username = `password${randomUUID().slice(0, 8)}`;
     const response = await post(page, 'users', {
       username,
-      name: username,
+      name: 'Account ' + username,
       email: `${username}@example.test`,
       password: initial,
       roleScopes: { app: [role] },
@@ -183,7 +203,7 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
     } = (await response.json()) as { data: { id: string } };
     return { id, username };
   }
-  const readerRole = await grantRole('reader', ['read']);
+  const readerRole = await grantRole('reader', ['view']);
   const subject = await createAccount(readerRole);
   await page.goto(`${base}/settings/roles/${readerRole}/edit`);
   await page
@@ -192,7 +212,7 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
   await expect(page.getByText(/^(重置密码|Reset password)$/u)).toBeVisible();
   for (const mayReset of [false, true]) {
     const role = mayReset
-      ? await grantRole('resetter', ['read', 'reset-password'])
+      ? await grantRole('resetter', ['view', 'resetPassword'])
       : readerRole;
     const { username } = await createAccount(role);
     const operator = await browser.newPage();
@@ -201,12 +221,14 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
       await expect(operator).toHaveURL(`${base}/change-password`);
       await changePassword(operator, initial, personalized);
       await expect(operator).toHaveURL(`${base}/settings/users`);
-      const link = operator.getByRole('link', { name: subject.username });
+      const link = operator.getByRole('link', {
+        name: 'Account ' + subject.username,
+      });
       if (mayReset) {
         await link.click();
       } else {
         await expect(
-          operator.getByText(subject.username, { exact: true }),
+          operator.getByText('Account ' + subject.username, { exact: true }),
         ).toBeVisible();
         await expect(link).toHaveCount(0);
         await operator.goto(`${base}/settings/users/${subject.id}/edit`);

@@ -2,14 +2,16 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.1`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.4`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
 
-已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config`。原先只安装的 `knowledge`、`notification-web-push`、`template-print`、`table-views`、`verification` 也已移除。原模板的“流程管理”仅有引导和空状态，精简模板在接入真实业务流程时再添加管理页面。
+已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config`。`notification-web-push` 从预装改为官方默认启用，精简模板仍不启用。预装的 `knowledge`、`template-print`、`table-views` 也已移除。官方已不再预装 `verification`。接入真实业务流程时再添加流程管理页面。
 
 新项目默认使用简体中文和浅色主题。访客自助注册默认关闭，管理员可在“用户”中创建账号，或配置邮件发送后发出邀请。数据库默认使用 PostgreSQL，运行 `pnpm nocobase config init --dialect postgres` 后，在 `config.yml` 中填写实际连接。若本地项目使用 SQLite，初始化时改用 `--dialect sqlite`，示例配置也保留了 SQLite 注释。
+
+用户管理沿用编辑抽屉内的重置密码操作。访问用户页需要 `settings.users` 页面权限，查看用户和重置密码分别需要 `users.view` 和 `users.resetPassword`，并受各自数据范围限制。旧版 `reset-password` 授权由官方迁移转换。升级已有应用前先停写并备份数据库和对应版本，核对迁移计划与校验和，升级后复核角色和授权。如需回退，代码和数据库须一起恢复。
 
 ## 项目首页
 
@@ -34,17 +36,18 @@ pnpm nocobase skills sync
 
 下表中的名称都使用 `@nocobase/app-plugin-` 前缀。注册前查阅目标版本的插件 Skill 和依赖要求，注册后按 Skill 配置服务和权限，运行 `pnpm nocobase db apply` 应用数据库变更，再验证新增能力。
 
-| 插件                                             | 用途                                               |
-| ------------------------------------------------ | -------------------------------------------------- |
-| `file`                                           | 上传图片和文件                                     |
-| `agents`、`knowledge`                            | 应用内 AI 和知识库，按插件说明先启用 `file` 等依赖 |
-| `notification`、`notification-in-app`            | 通知和站内收件箱                                   |
-| `notification-providers`                         | 邮件、短信、群机器人等通知渠道                     |
-| `mail`                                           | 连接和管理业务邮箱                                 |
-| `api-keys`                                       | 为外部系统提供受权限约束的 API 访问                |
-| `authz-sharing-rules`、`authz-restriction-rules` | 共享记录或进一步限制数据访问                       |
-| `database-explorer`、`foundation`                | 数据库浏览和插件清单                               |
-| `config`                                         | 通过受权限控制的 API 修改应用配置，并保存到数据库  |
+| 插件                                             | 用途                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `file`                                           | 上传图片和文件                                                            |
+| `agents`、`knowledge`                            | 应用内 AI 和知识库，按插件说明先启用 `file` 等依赖                        |
+| `notification`、`notification-in-app`            | 通知和站内收件箱                                                          |
+| `notification-providers`                         | 邮件、短信、群机器人等通知渠道                                            |
+| `notification-web-push`                          | 浏览器后台通知，需要通知插件、HTTPS、VAPID 密钥和用户授权，按业务需要启用 |
+| `mail`                                           | 连接和管理业务邮箱                                                        |
+| `api-keys`                                       | 为外部系统提供受权限约束的 API 访问                                       |
+| `authz-sharing-rules`、`authz-restriction-rules` | 共享记录或进一步限制数据访问                                              |
+| `database-explorer`、`foundation`                | 数据库浏览和插件清单                                                      |
+| `config`                                         | 查看应用配置，运行时设置由所属功能或 CLI 管理                             |
 
 ## 开发指引与项目记忆
 
@@ -72,6 +75,7 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
+- 待发布的 `v1.7.0` 同步官方模板 `3.0.0-beta.4`，保留八个插件、页面与团队默认设置，适配新版用户授权和个人偏好，继续保留重置密码和首次登录改密。
 - 待发布（合并后打下一个次版本标签）：精简开发入口，保留按需阅读的完整规则，加入三份项目记忆骨架、关联测试和全量测试摘要命令。
 - 待发布：同步官方模板 `3.0.0-beta.1`，沿用八个插件，并让重置密码与首次改密表单按当前语言显示密码长度错误。
 - 待发布：Studio 初始化提示词改用最新版本标签，并补上 `client/runtime.ts`、`client/service-provider.ts` 的包名改名和 `pnpm test` 检查，避免新项目首次部署时因 template-package-name 测试失败而中止。

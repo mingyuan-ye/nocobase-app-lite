@@ -67,10 +67,12 @@ const systemEnUS = {
     edgeHelp: 'Press Enter or Space to select a transition.',
   },
   settings,
-  'auth.preparingSession': 'Preparing your session…',
-  'auth.connectionFailed': 'Unable to connect',
-  'auth.connectionFailedDescription':
-    'The realtime connection could not be prepared. Retry to enter the application, or sign out.',
+  'network.offline': "You're offline. Check your network connection.",
+  'network.unstable':
+    "The network connection is unstable, so pages can't update automatically for now. Reconnecting…",
+  'network.retry': 'Retry now',
+  'network.showMore': 'Show the full notice',
+  'network.showLess': 'Show less',
 
   'auth.passwordResetSuccess':
     'Your password has been reset. Sign in with your new password.',
@@ -158,7 +160,7 @@ const systemEnUS = {
   'status.reloadPage': 'Reload page',
   'status.retryFailedDescription':
     'It still could not be loaded. Reloading the whole page may help; unsaved changes on this page may be lost.',
-  'navigation.brandHome': 'NocoBase home',
+  'navigation.brandHome': '{{title}} home',
   'navigation.brandApps': 'NocoBase applications',
   'routeOverlay.close': 'Close',
   'routeOverlay.discardTitle': 'Discard changes?',
@@ -182,6 +184,7 @@ const systemEnUS = {
     dark: 'Dark',
     system: 'System',
     themes: { default: 'Spacious', compact: 'Compact' },
+    saveFailed: 'Unable to save your preference. Please try again.',
   },
   app: {
     title: 'NocoBase',

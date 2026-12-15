@@ -19,7 +19,7 @@ import { expect, it } from 'vitest';
 import { createApp } from '../../server/app.js';
 import appRuntime from '../../server/runtime.js';
 
-const resource = 'settings:authorization.default-access';
+const resource = 'resource:authorization.defaultAccess';
 const collection = 'authorizationDefaultAccessRules';
 const namespace = '@nocobase/app-plugin-authz-default-access';
 

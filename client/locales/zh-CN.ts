@@ -39,9 +39,6 @@ const zhCN: AppResource = {
     '@nocobase/app-plugin-authentication': {
       errors: { PASSWORD_UNCHANGED: '新密码不能与当前密码相同。' },
     },
-    '@nocobase/app-plugin-authorization': {
-      settings: { resetUserPassword: '重置密码' },
-    },
   },
 };
 

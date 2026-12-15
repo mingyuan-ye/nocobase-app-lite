@@ -33,7 +33,7 @@ function resolve(...extra: AppClientRouteContribution[]) {
       routes: [shell, ...extra],
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
@@ -76,22 +76,19 @@ describe('System settings navigation', () => {
       [
         'settingsUsers',
         '/settings/users',
-        { resource: { type: 'user', id: '*' }, action: 'read' },
+        { resource: { type: 'page', id: 'settings.users' }, action: 'access' },
       ],
       [
         'settingsRoles',
         '/settings/roles',
-        {
-          resource: { type: 'settings', id: 'authorization.permission-sets' },
-          action: 'read',
-        },
+        { resource: { type: 'page', id: 'settings.roles' }, action: 'access' },
       ],
       [
         'settingsDefaultAccess',
         '/settings/default-access',
         {
-          resource: { type: 'settings', id: 'authorization.default-access' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          action: 'access',
         },
       ],
     ]);
@@ -186,8 +183,6 @@ describe('System settings navigation', () => {
         'settingsUsers',
         'settingsRoles',
         'settingsDefaultAccess',
-        'settingsSharingRules',
-        'settingsRestrictionRules',
         'settingsPermissionCheck',
       ].map((name) => routeKey(find(routes, name))),
     );

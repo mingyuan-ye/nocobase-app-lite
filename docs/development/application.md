@@ -34,6 +34,8 @@ A feature with a page and an API touches five places: a migration for the table,
 
 `pnpm nocobase <topic> <command>` runs this application's CLI; only `pnpm dev`, `pnpm build`, `pnpm start` and the quality scripts are scripts. Read [the command line](../../.agents/skills/nocobase-app-development/references/cli.md) before running a command: `db reset`, `db rollback`, `db redo` and `db repair` refuse to run without `--force` outside a terminal, and that refusal is not something to work around. Commands this application owns live in `cli/commands/`; see [adding an application command](../../.agents/skills/nocobase-app-development/references/commands.md).
 
+For deployment settings, use `pnpm nocobase config get <path> --explain --json` to check the source and revision. Pin `--target file` or `--target store` in scripts and run `pnpm nocobase config check` after a change. Declare fields, defaults and write policies under `server/config/`. The optional Config plugin is excluded from this template.
+
 ## Dependencies
 
 Put a package your **server** code (`server/`, `database/`, `cli/`) imports in `dependencies`, and everything your **client** code imports — along with build tooling, tests, and type-only imports — in `devDependencies`. Keep `@nocobase/db` in `dependencies` alongside the database driver. Remove a direct `@nocobase/*` dependency only with `pnpm nocobase package remove` after reviewing its usage. See [where to declare a dependency](../../.agents/skills/nocobase-app-development/references/dependencies.md).

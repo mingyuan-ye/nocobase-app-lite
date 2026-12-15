@@ -48,9 +48,6 @@ const enUS = {
         PASSWORD_UNCHANGED: 'Choose a password different from the current one.',
       },
     },
-    '@nocobase/app-plugin-authorization': {
-      settings: { resetUserPassword: 'Reset password' },
-    },
   },
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
