@@ -9,9 +9,30 @@ import {
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
+import { settingsRedirectTarget } from '../../client/lib/settings-redirects.js';
+import { resolveAppRuntime } from '@nocobase/app-client/runtime';
+import appRuntime from '../../client/runtime.js';
 import applicationRoutes from '../../client/routes.ts';
+import { buildSettingsCatalog } from '../../client/routing/route-navigation.js';
 
 describe('app client routes', () => {
+  it('keeps the installed plugins’ account and scheduler pages reachable', async () => {
+    const { routes } = await resolveAppRuntime(appRuntime);
+    expect(pagePaths(routes)).toEqual(
+      expect.arrayContaining([
+        '/invite/:token',
+        '/me',
+        '/me/preferences',
+        '/me/security',
+        '/settings/authentication',
+        '/settings/authentication/passkey',
+        '/settings/authentication/sso',
+        '/settings/authentication/two-factor',
+        '/settings/automation/schedules',
+      ]),
+    );
+  });
+
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to
     // /login, sends a signed-in user who opens a guest page back to /, and mails a reset link to /reset-password,
@@ -31,6 +52,37 @@ describe('app client routes', () => {
       ]),
     );
   });
+
+  it('lists only Schedules in Workflows and automation in a fresh application', () => {
+    // A fresh application has no workflow engine, so it registers no Workflow management module; an application that
+    // develops a process adds its own from `client/extensions/nocobase-workflow-management/`.
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        routes: applicationRoutes,
+        source: 'application',
+      },
+      registeredPluginRoutes('@nocobase/app-plugin-scheduler'),
+    ]);
+    const automation = buildSettingsCatalog(routes, new Set()).find(
+      (category) => category.route.name === 'systemSettings.automation',
+    );
+    expect(
+      automation?.modules.map((module) => [
+        module.route.name,
+        module.target.path,
+      ]),
+    ).toEqual([['schedules', '/settings/automation/schedules']]);
+  });
+
+  it.each(['/settings/sharing-rules', '/settings/restriction-rules'])(
+    'keeps the bookmark %s pointing to the installed data rule page',
+    (path) => {
+      const target = settingsRedirectTarget(path);
+      expect(target).toBe('/settings/default-access');
+      expect(pagePaths(resolveRoutes().routes)).toContain(target);
+    },
+  );
 
   it('loads every page component', async () => {
     const resolved = resolveRoutes();
@@ -59,40 +111,25 @@ describe('app client routes', () => {
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
       { name: 'settingsHome', authorizedAs: null },
-      { name: 'settingsUsers', authorizedAs: 'user:*' },
-      { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-      { name: 'settingsUser', authorizedAs: 'user:*' },
-      { name: 'settingsUserEdit', authorizedAs: 'user:*' },
-      {
-        name: 'settingsRoles',
-        authorizedAs: 'settings:authorization.permission-sets',
-      },
+      { name: 'settingsUsers', authorizedAs: 'settings.users' },
+      { name: 'settingsUserCreate', authorizedAs: 'resource:users' },
+      { name: 'settingsUser', authorizedAs: 'settings.users' },
+      { name: 'settingsUserEdit', authorizedAs: 'settings.users' },
+      { name: 'settingsRoles', authorizedAs: 'settings.roles' },
       {
         name: 'settingsRoleCreate',
-        authorizedAs: 'settings:authorization.permission-sets',
+        authorizedAs: 'resource:authorization.roles',
+      },
+      { name: 'settingsRoleEdit', authorizedAs: 'settings.roles' },
+      { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
+      {
+        name: 'settingsDefaultAccessCreate',
+        authorizedAs: 'resource:authorization.defaultAccess',
       },
       {
-        name: 'settingsRoleEdit',
-        authorizedAs: 'settings:authorization.permission-sets',
+        name: 'settingsDefaultAccessEdit',
+        authorizedAs: 'settings.defaultAccess',
       },
-      ...[
-        'settingsDefaultAccess',
-        'settingsDefaultAccessCreate',
-        'settingsDefaultAccessEdit',
-      ].map((name) => ({
-        name,
-        authorizedAs: 'settings:authorization.default-access',
-      })),
-      // Authorization owns these compatibility routes and redirects an unconfigured rule kind.
-      {
-        name: 'settingsSharingRules',
-        authorizedAs: 'settings:authorization.sharing-rules',
-      },
-      {
-        name: 'settingsRestrictionRules',
-        authorizedAs: 'settings:authorization.restriction-rules',
-      },
-      // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -100,7 +137,7 @@ describe('app client routes', () => {
     ]);
   });
 
-  it('registers Users and Roles and permissions in System settings', async () => {
+  it('registers Users, Roles and permissions in System settings', async () => {
     expect(
       pagePaths(resolveRoutes().routes).filter((path) =>
         path.startsWith('/settings'),
@@ -117,8 +154,6 @@ describe('app client routes', () => {
       '/settings/default-access',
       '/settings/default-access/create',
       '/settings/default-access/:key/edit',
-      '/settings/sharing-rules',
-      '/settings/restriction-rules',
       '/settings/permission-check',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
@@ -137,7 +172,7 @@ function resolveRoutes() {
       source: 'application',
     },
     registeredPluginRoutes('@nocobase/app-plugin-users'),
-    authorizationPages(),
+    ...authorizationPages(),
   ]);
 }
 
@@ -176,9 +211,11 @@ function pageAuthorizations(
                 ? null
                 : route.authz === 'unrestricted'
                   ? 'unrestricted'
-                  : route.authz.resource.type === 'page'
-                    ? route.authz.resource.id
-                    : `${route.authz.resource.type}:${route.authz.resource.id}`,
+                  : !('resource' in route.authz)
+                    ? JSON.stringify(route.authz)
+                    : route.authz.resource.type === 'page'
+                      ? route.authz.resource.id
+                      : `${route.authz.resource.type}:${route.authz.resource.id}`,
           },
         ]
       : []),

@@ -7,6 +7,8 @@ import {
   signIn,
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
+import { definePermissionSet } from '@nocobase/authorization';
+import { USERS_ACTIONS } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 import {
   authenticationToken,
@@ -39,7 +41,15 @@ test('saved roles control direct API access while account basics remain usable',
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const sets = app.container.resolve(authorizationToken).permissionSets;
   const grants = [
-    { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+    {
+      resource: { type: 'resource', id: 'users' },
+      actions: [
+        {
+          action: 'view',
+          policy: { type: 'composite', scopes: { user: 'allRecords' } },
+        },
+      ],
+    },
   ];
   await sets.update('member', { key: 'member', grants });
   await sets.create({ key: 'reader', grants });
@@ -224,6 +234,56 @@ test('public registration is disabled and trusted external identities receive de
   }
 });
 
+test('an invitation grant needs no record scope and cannot assign roles', async ({
+  testApp,
+  app,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const authz = app.container.resolve(authorizationToken);
+  const { key, grants } = definePermissionSet('recruiter')
+    .grant(USERS_ACTIONS.view, { scope: 'allRecords' })
+    .grant(USERS_ACTIONS.invite)
+    .build();
+  await authz.permissionSets.create({ key, grants });
+  const username = 'recruiter';
+  const password = 'Invite-test-123!';
+  const account = await admin.fetch(
+    '/users',
+    json({
+      username,
+      password,
+      name: 'Recruiter',
+      email: 'recruiter@example.test',
+      roleScopes: { app: [key] },
+    }),
+  );
+  expect(account.status).toBe(201);
+  const recruiter = await signIn(testApp, { username, password });
+  expect(
+    (
+      await recruiter.fetch(
+        '/auth/change-password',
+        json({ currentPassword: password, newPassword: 'Changed-test-123!' }),
+      )
+    ).status,
+  ).toBe(200);
+  const emails = ['candidate@example.test'];
+  const invite = await recruiter.fetch('/users/invitations', json({ emails }));
+  expect(invite.status).toBe(201);
+  expect(await invite.json()).toMatchObject({
+    data: [{ email: emails[0], outcome: 'invited' }],
+  });
+  expect(authz.resources.getAction('users', 'invite')?.dataScopes).toEqual([]);
+  const withRole = await recruiter.fetch(
+    '/users/invitations',
+    json({
+      emails: ['another@example.test'],
+      roleScopes: { app: ['member'] },
+    }),
+  );
+  expect(withRole.status).toBe(403);
+});
+
 test('invitations preserve explicit empty roles and existing account decisions', async ({
   testApp,
   app,
@@ -303,4 +363,173 @@ test('invitations preserve explicit empty roles and existing account decisions',
     ['member'],
     [],
   ]);
+});
+
+test('limits directory queries and account changes to the records of each action', async ({
+  testApp,
+  app,
+  request,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const password = 'Directory-test-123!';
+  const create = async (username: string, roles: string[] = []) => {
+    const response = await admin.fetch(
+      '/users',
+      json({
+        username,
+        name: username,
+        email: username + '@example.test',
+        password,
+        roleScopes: { app: roles },
+      }),
+    );
+    expect(response.status).toBe(201);
+    return (await response.json()).data.id as string;
+  };
+  const editable = await create('directoryeditable');
+  const visible = await create('directoryvisible');
+  for (const path of ['/users', '/users/' + visible]) {
+    expect((await request(path)).status).toBe(401);
+  }
+  const role = 'directory-manager';
+  const scoped = (action: string, ...ids: string[]) => ({
+    action,
+    policy: { type: 'composite', scopes: { user: { type: 'records', ids } } },
+  });
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({
+    key: role,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'users' },
+        actions: [
+          scoped('view', editable, visible),
+          scoped('edit', editable),
+          scoped('resetPassword', editable),
+          scoped('assignRole', visible),
+          { action: 'create' },
+        ],
+      },
+    ],
+  });
+  await create('directoryoperator', [role]);
+  const operator = await signIn(testApp, {
+    username: 'directoryoperator',
+    password,
+  });
+  expect(
+    (
+      await operator.fetch(
+        '/auth/change-password',
+        json({ currentPassword: password, newPassword: 'Changed-test-123!' }),
+      )
+    ).status,
+  ).toBe(200);
+  for (const path of ['/users', '/users/scopes/candidates']) {
+    const response = await operator.fetch(path + '?pageSize=1');
+    expect(response.status).toBe(200);
+    const { data, meta } = await response.json();
+    expect(meta.total).toBe(2);
+    expect(data).toHaveLength(1);
+    expect([editable, visible]).toContain(data[0].id);
+  }
+  expect((await operator.fetch('/users/' + admin.user.id)).status).toBe(404);
+  const directory = await operator.fetch('/users');
+  const accounts = [
+    { id: editable, canResetPassword: true },
+    { id: visible, canResetPassword: false },
+  ];
+  expect((await directory.json()).data).toEqual(
+    expect.arrayContaining(
+      accounts.map((account) => expect.objectContaining(account)),
+    ),
+  );
+  for (const account of accounts) {
+    const detail = await operator.fetch('/users/' + account.id);
+    expect((await detail.json()).data).toMatchObject(account);
+  }
+  const reset = (id: string) =>
+    operator.fetch(
+      '/users/' + id + '/resetPassword',
+      json({ password: 'Scoped-test-123!' }),
+    );
+  expect((await reset(visible)).status).toBe(403);
+  expect((await reset(editable)).status).toBe(204);
+  const conditions = [
+    { type: 'users', params: { userIds: [editable, admin.user.id] } },
+  ];
+  const resolved = await operator.fetch(
+    '/users/scopes/resolve',
+    json({ conditions }),
+  );
+  expect(await resolved.json()).toMatchObject({
+    data: { userIds: [editable], total: 1 },
+  });
+  const preview = (subjectId: string) =>
+    operator.fetch('/users/scopes/resolve', json({ conditions, subjectId }));
+  expect((await preview(editable)).status).toBe(200);
+  expect((await preview(visible)).status).toBe(403);
+  for (const subjectId of [admin.user.id, randomUUID()]) {
+    const denied = await preview(subjectId);
+    expect(denied.status).toBe(404);
+    expect((await denied.json()).error.reason).toBe('USER_NOT_FOUND');
+  }
+  const patch = (id: string, body: unknown) =>
+    operator.fetch('/users/' + id, json(body, 'PATCH'));
+  expect((await patch(editable, { name: 'Allowed edit' })).status).toBe(200);
+  expect((await patch(visible, { name: 'Forbidden edit' })).status).toBe(403);
+  const hidden = await patch(admin.user.id, { name: 'Hidden' });
+  const missing = await patch(randomUUID(), { name: 'Missing' });
+  expect(hidden.status).toBe(404);
+  expect(missing.status).toBe(404);
+  expect((await hidden.json()).error.reason).toBe(
+    (await missing.json()).error.reason,
+  );
+  expect(
+    (
+      await patch(editable, {
+        name: 'Mixed edit',
+        roleScopes: { app: ['member'] },
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (await patch(visible, { roleScopes: { app: ['member'] } })).status,
+  ).toBe(200);
+  expect(
+    (await (await admin.fetch('/users/' + editable)).json()).data,
+  ).toMatchObject({ name: 'Allowed edit', roleScopes: { app: [] } });
+
+  const account = {
+    name: 'New directory account',
+    username: 'directorynew',
+    email: 'directorynew@example.test',
+    password,
+    roleScopes: { app: ['member'] },
+  };
+  // The new account is outside Assign roles. Even the account insert must roll back.
+  expect((await operator.fetch('/users', json(account))).status).toBe(404);
+  const createRequest = json(account);
+  const all = { type: 'composite', scopes: { user: 'allRecords' } };
+  const changeView = (view: unknown) =>
+    sets.update(role, {
+      key: role,
+      grants: [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [
+            {
+              action: 'view',
+              policy: { type: 'composite', scopes: { user: view } },
+            },
+            { action: 'create' },
+            { action: 'assignRole', policy: all },
+          ],
+        },
+      ],
+    });
+  await changeView('allRecords');
+  expect((await operator.fetch('/users', createRequest)).status).toBe(201);
+  await changeView({ type: 'records', ids: [visible] });
+  expect((await operator.fetch('/users', createRequest)).status).toBe(404);
 });

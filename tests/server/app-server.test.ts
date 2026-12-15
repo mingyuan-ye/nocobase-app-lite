@@ -118,6 +118,7 @@ type TestApp = Application<AppConfig> & CloseableResource;
 
 type TestStandaloneServerOptions = StandaloneServerOptions & {
   readonly clientDir?: string;
+  readonly config?: Record<string, unknown>;
 };
 
 interface RegisteredTestDisposer {
@@ -671,6 +672,41 @@ describe('app server', () => {
         error: { status: 'NOT_FOUND', reason: 'ROUTE_NOT_FOUND' },
       });
     }
+  });
+
+  it('starts and serves its pages when the default disk is an S3 disk without a bucket', async () => {
+    const clientDir = mkdtempSync(
+      path.join(tmpdir(), 'nocobase-default-no-bucket-client-'),
+    );
+    tempDirs.push(clientDir);
+    writeFileSync(path.join(clientDir, 'index.html'), '<main>No bucket</main>');
+    // Every plugin that reads Drive while booting must leave it to first use, so an administrator can still sign in
+    // and open the settings pages.
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({
+        viteDevUrl: false,
+        clientDir,
+        config: {
+          drive: {
+            default: 's3',
+            disks: {
+              s3: {
+                driver: 's3',
+                bucket: '',
+                region: 'us-east-1',
+                visibility: 'private',
+              },
+            },
+          },
+        },
+      }),
+    );
+    const response = await requestApp(
+      app,
+      `http://localhost${app.application.publicBasePath}/settings/users`,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('No bucket');
   });
 
   it('serves Users with session authentication', async () => {
@@ -1506,6 +1542,7 @@ function createMockQuery(
 async function writeRuntimeTestConfig(
   directory: string,
   env: Readonly<Record<string, string | undefined>> = {},
+  extra: Record<string, unknown> = {},
 ): Promise<string> {
   const config = await createTestAppConfig({
     connections: ['main'],
@@ -1538,6 +1575,7 @@ async function writeRuntimeTestConfig(
           main: { seeds: { autoRun: env.DB_SEEDS_AUTO_RUN === 'true' } },
         },
       },
+      ...extra,
     },
   });
   testConfigs.push(config);

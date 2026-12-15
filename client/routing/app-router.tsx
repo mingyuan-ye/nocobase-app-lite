@@ -16,6 +16,7 @@ import { SessionPreparation } from './session-preparation.js';
 import { PasswordChangeGate } from './password-change-gate.js';
 import { SettingsRedirect } from './settings-redirect.js';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
+import { useShellConfig } from '#lib/shell-config';
 
 export interface AppRouterProps {
   readonly apiEvents?: EventTarget;
@@ -56,9 +57,14 @@ export function AppRouter({
   apiEvents,
   clientRoutes,
 }: AppRouterProps): ReactElement {
+  // `client.systemSettings.enabled: false` mounts no System settings page, so `/settings` is not found.
+  const settingsEnabled = useShellConfig().systemSettings.enabled;
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(clientRoutes);
+    const mounted = settingsEnabled
+      ? clientRoutes
+      : clientRoutes.filter((route) => route.surface !== 'systemSettings');
+    const routes = withSettingsShell(mounted);
     const required = filterRouteTree(
       routes,
       (route) => route.auth === 'required',
@@ -68,8 +74,11 @@ export function AppRouter({
       optional: routes.filter((route) => route.auth === 'optional'),
       required,
       hasStandalone: hasStandaloneRoutes(required),
+      hasSystemSettings: mounted.some(
+        (route) => route.surface === 'systemSettings',
+      ),
     };
-  }, [clientRoutes]);
+  }, [clientRoutes, settingsEnabled]);
 
   const routes = (
     <Routes>
@@ -112,7 +121,7 @@ export function AppRouter({
       </Route>
 
       {/* Settings pages moved under `/settings` keep their former URLs (`#lib/settings-redirects`). */}
-      {clientRoutes.some((route) => route.surface === 'systemSettings') &&
+      {routeGroups.hasSystemSettings &&
         SETTINGS_REDIRECTS.map(([from]) => (
           // `/users/*` also matches `/users` itself.
           <Route key={from} path={`${from}/*`} element={<SettingsRedirect />} />
@@ -121,7 +130,6 @@ export function AppRouter({
       <Route path='*' element={<Navigate to='/' replace />} />
     </Routes>
   );
-
   return (
     <PasswordChangeGate apiEvents={apiEvents}>{routes}</PasswordChangeGate>
   );

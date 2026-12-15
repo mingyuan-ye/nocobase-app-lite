@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { injectSpaRuntimeHtml } from '@nocobase/app-server/spa';
 import { describe, expect, it } from 'vitest';
 
 const html = readFileSync(
@@ -57,4 +58,14 @@ describe('bootstrap loading in index.html', () => {
       /prefers-reduced-motion: reduce\)\s*\{\s*\.app-bootstrap-loading \.nocobase-loading-orbit\s*\{\s*animation: none;/u,
     );
   });
+});
+
+describe('lite application shell', () => {
+  it.each(['', '/main'])(
+    'does not request a Web Push manifest under "%s"',
+    (publicBasePath) => {
+      const rendered = injectSpaRuntimeHtml(html, { publicBasePath });
+      expect(rendered).not.toMatch(/<link[^>]+rel="manifest"/u);
+    },
+  );
 });

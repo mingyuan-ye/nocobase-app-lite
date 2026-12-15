@@ -4,6 +4,7 @@ import {
 } from '../../client/layouts/use-sidebar-preference.js';
 import {
   apiClientToken,
+  realtimeClientToken,
   ClientApplicationContext,
   NavigationGuardProvider,
   type ClientApplication,
@@ -109,6 +110,33 @@ describe('application shell', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /inbox/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mounts no System settings page when system settings are disabled', async () => {
+    const settingsPage = {
+      ...createRoute(
+        'settingsUsers',
+        '/settings/users',
+        'required',
+        () => <h2>Users settings</h2>,
+        'application',
+        'Users',
+      ),
+      surface: 'systemSettings' as const,
+    };
+    renderApplication('/settings/users', true, [settingsPage], {
+      config: { systemSettings: { enabled: false } },
+    });
+    // Not found, so the application leads home, with no settings entry on the way.
+    expect(
+      await screen.findByRole('heading', { name: 'App client is ready' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Users settings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'System settings' }),
     ).not.toBeInTheDocument();
   });
 
@@ -369,6 +397,7 @@ function renderApplication(
   authenticated: boolean,
   routes: readonly AppClientRegisteredRoute[] = [],
   options: {
+    readonly config?: Record<string, unknown>;
     readonly authorization?: Pick<AuthorizationClient, 'can'>;
   } = {},
 ): void {
@@ -392,15 +421,21 @@ function renderApplication(
     [apiClientToken, apiClient],
     [authenticationClientToken, authClient],
     [authorizationClientToken, authorizationClient],
+    // An idle connection: these pages subscribe to nothing.
+    [
+      realtimeClientToken,
+      { state: 'idle', reconnect: vi.fn(), onStateChange: () => () => {} },
+    ],
   ]);
   const app = {
     config: createAppClientConfig({
-      rawConfig: { app: { title: 'Team Portal' } },
+      rawConfig: { app: { title: 'Team Portal' }, ...options.config },
       rawPublicConfig: { app: { version: '9.0.0' } },
     }),
     runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
+      resolveIfCreated: (token: unknown) => registered.get(token),
       resolve: (token: unknown) => {
         if (registered.has(token)) return registered.get(token);
         throw new Error(`Unexpected service token: ${String(token)}`);

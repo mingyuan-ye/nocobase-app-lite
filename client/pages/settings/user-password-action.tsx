@@ -4,11 +4,14 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { UsersClient } from '@nocobase/app-plugin-users/client';
+import {
+  UsersClient,
+  useUserPermission,
+} from '@nocobase/app-plugin-users/client';
 import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { FieldError } from '#components/ui/field';
@@ -17,15 +20,14 @@ import { Label } from '#components/ui/label';
 
 export function UserPasswordAction({
   userId,
+  canResetPassword,
   disabled,
 }: {
   readonly userId: string;
+  readonly canResetPassword: boolean;
   readonly disabled: boolean;
 }): ReactElement | null {
-  const { can } = useCan({
-    resource: { type: 'user', id: userId },
-    action: 'reset-password',
-  });
+  const canReset = useUserPermission('resetPassword') && canResetPassword;
   const { t } = useTranslation(APP_NS);
   const api = useApiClient();
   const toaster = useToaster();
@@ -34,7 +36,7 @@ export function UserPasswordAction({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
 
-  if (!can) return null;
+  if (!canReset) return null;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,7 +76,11 @@ export function UserPasswordAction({
   return (
     <section className='mt-6 space-y-3 border-t pt-4'>
       {open ? (
-        <form className='space-y-3' onSubmit={(event) => void submit(event)}>
+        <FeedbackForm
+          className='space-y-3'
+          onSubmit={submit}
+          submitting={submission.submitting}
+        >
           <div className='space-y-2'>
             <Label htmlFor={passwordId}>{t('password.temporary')}</Label>
             <Input
@@ -120,7 +126,7 @@ export function UserPasswordAction({
               {t('password.cancel')}
             </Button>
           </div>
-        </form>
+        </FeedbackForm>
       ) : (
         <Button
           type='button'

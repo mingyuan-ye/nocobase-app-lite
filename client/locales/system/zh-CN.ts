@@ -64,10 +64,11 @@ const systemZhCN: SystemResource = {
     edgeHelp: '按 Enter 或空格键选择转移。',
   },
   settings,
-  'auth.preparingSession': '正在准备登录会话…',
-  'auth.connectionFailed': '连接失败',
-  'auth.connectionFailedDescription':
-    '实时连接暂时无法准备就绪。请重试后进入应用，或退出登录。',
+  'network.offline': '网络已断开，请检查网络连接。',
+  'network.unstable': '网络连接不稳定，页面暂时无法自动刷新，正在重连…',
+  'network.retry': '立即重试',
+  'network.showMore': '展开完整提示',
+  'network.showLess': '收起',
 
   'auth.passwordResetSuccess': '密码已重置，请用新密码登录。',
   'auth.requestNewResetLink': '重新申请重置链接',
@@ -148,7 +149,7 @@ const systemZhCN: SystemResource = {
   'status.reloadPage': '重新加载页面',
   'status.retryFailedDescription':
     '仍然无法加载。可以重新加载整个页面，但本页未保存的修改可能丢失。',
-  'navigation.brandHome': 'NocoBase 首页',
+  'navigation.brandHome': '{{title}} 首页',
   'navigation.brandApps': 'NocoBase 应用',
   'routeOverlay.close': '关闭',
   'routeOverlay.discardTitle': '放弃修改？',
@@ -171,6 +172,7 @@ const systemZhCN: SystemResource = {
     dark: '深色',
     system: '跟随系统',
     themes: { default: '宽松', compact: '紧凑' },
+    saveFailed: '未能保存偏好设置，请重试。',
   },
   app: {
     title: 'NocoBase',

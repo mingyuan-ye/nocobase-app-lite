@@ -40,7 +40,15 @@ test('native standard settings recover committed writes and enforce current perm
     key: 'submission-reader',
     title: 'Submission reader',
     grants: [
-      { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      {
+        resource: { type: 'resource', id: 'users' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { user: 'allRecords' } },
+          },
+        ],
+      },
     ],
   };
   const roleRequest = request(role);
@@ -152,8 +160,8 @@ test('native standard settings recover committed writes and enforce current perm
     key: 'submission-editor',
     grants: [
       {
-        resource: { type: 'settings', id: 'authorization.permission-sets' },
-        actions: [{ action: 'read' }, { action: 'create' }],
+        resource: { type: 'resource', id: 'authorization.roles' },
+        actions: [{ action: 'view' }, { action: 'create' }],
       },
     ],
   });

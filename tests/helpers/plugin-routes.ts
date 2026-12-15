@@ -18,6 +18,9 @@ export function registeredPluginRoutes(packageName: string): {
 }
 
 /** Roles and permissions: the authorization plugin's System settings pages. */
-export const authorizationPages = (): ReturnType<
+export const authorizationPages = (): readonly ReturnType<
   typeof registeredPluginRoutes
-> => registeredPluginRoutes('@nocobase/app-plugin-authorization');
+>[] => [
+  registeredPluginRoutes('@nocobase/app-plugin-authorization'),
+  registeredPluginRoutes('@nocobase/app-plugin-authz-default-access'),
+];
