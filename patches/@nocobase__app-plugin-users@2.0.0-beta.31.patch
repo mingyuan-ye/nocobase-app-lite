@@ -43,10 +43,10 @@ index 26364e8d4aa4f44b9c28898beff8aad2b6fb1c6a..c05aacaf768d0df621ff6d30fc0c2f56
            open={frame.roleRemoval.open}
            title={t('management.revokeRoleTitle', { name: form.values.name })}
 diff --git a/client/pages/users/user-form.tsx b/client/pages/users/user-form.tsx
-index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f17f038194 100644
+index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..5b0ae9fbd32eb7cee2077386b5845723dbf59342 100644
 --- a/client/pages/users/user-form.tsx
 +++ b/client/pages/users/user-form.tsx
-@@ -6,18 +6,40 @@ import {
+@@ -6,18 +6,42 @@ import {
    type ManagedUser,
  } from '@nocobase/app-plugin-users/client';
  import { useTranslation } from '@nocobase/i18n/client';
@@ -61,6 +61,7 @@ index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f1
 +interface UserFormProps {
 +  readonly editAction?: ComponentType<{
 +    readonly userId: string;
++    readonly canResetPassword: boolean;
 +    readonly disabled: boolean;
 +  }>;
 +}
@@ -82,6 +83,7 @@ index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f1
 +        EditAction ? (
 +          <EditAction
 +            userId={form.user.id}
++            canResetPassword={form.user.canResetPassword === true}
 +            disabled={form.frame.busy || form.dirty}
 +          />
 +        ) : undefined
@@ -90,7 +92,7 @@ index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f1
        <UserFormTextField
          form={form}
          name='name'
-@@ -65,8 +87,8 @@ function UserFormContent(): ReactElement {
+@@ -65,8 +89,8 @@ function UserFormContent(): ReactElement {
   * email, a password when creating, and the roles of each role scope. It closes back to its parent route and refreshes
   * the list through the parent's `<Outlet context={{ reload }} />` when one is given.
   */
@@ -102,7 +104,7 @@ index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..3acfd73d79800a4596eb4372bdb745f1
 +  return <UserFormContent key={userId ?? '$new'} {...props} />;
  }
 diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
-index ef11e45e72334fc97f7df5c31320623b674707bf..57ad1a267711da103d6ff0c14b995b65a4282810 100644
+index ef11e45e72334fc97f7df5c31320623b674707bf..d8176e25d758d94b54f32ed49f5365876811dffc 100644
 --- a/client/pages/users/user-list-components.tsx
 +++ b/client/pages/users/user-list-components.tsx
 @@ -62,7 +62,7 @@ const PHONE_PLUS =
@@ -114,22 +116,33 @@ index ef11e45e72334fc97f7df5c31320623b674707bf..57ad1a267711da103d6ff0c14b995b65
  export function UserName({
    user,
  }: {
-@@ -70,8 +70,9 @@ export function UserName({
+@@ -70,8 +70,10 @@ export function UserName({
  }): ReactElement {
    const canUpdate = useUserPermission('edit');
    const canAssign = useUserPermission('assignRole');
-+  const canReset = useUserPermission('resetPassword');
++  const canReset =
++    useUserPermission('resetPassword') && user.canResetPassword === true;
    const location = useLocation();
 -  return canUpdate || canAssign ? (
 +  return canUpdate || canAssign || canReset ? (
      <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
        {user.name}
      </RecordLink>
+@@ -153,7 +155,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
+   const canAssign = useUserPermission('assignRole');
+   const canDisable = useUserPermission('disable');
+   const canEnable = useUserPermission('enable');
+-  const canReset = useUserPermission('resetPassword');
++  const canReset =
++    useUserPermission('resetPassword') && user.canResetPassword === true;
+   const canRevoke = useUserPermission('revokeSessions');
+   const canDelete = useUserPermission('delete');
+   // `open` and `action` are separate so the dialog keeps its text while it animates closed.
 diff --git a/client/plugin.ts b/client/plugin.ts
-index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dd7df8f17a81f3a365c79555d02488fb03caf7f4 100644
+index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dfe86133c470b4db6625352ffab360f6fe59d42c 100644
 --- a/client/plugin.ts
 +++ b/client/plugin.ts
-@@ -5,14 +5,21 @@ import {
+@@ -5,14 +5,22 @@ import {
    type AppClientPluginFactory,
  } from '@nocobase/app-client/plugins';
  
@@ -147,12 +160,13 @@ index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dd7df8f17a81f3a365c79555d02488fb
 +  /** Renders an independent action below a loaded user's profile form. */
 +  readonly editAction?: ComponentType<{
 +    readonly userId: string;
++    readonly canResetPassword: boolean;
 +    readonly disabled: boolean;
 +  }>;
  }
  
  /**
-@@ -33,15 +40,25 @@ const users: AppClientPluginFactory<UsersClientOptions> =
+@@ -33,15 +41,25 @@ const users: AppClientPluginFactory<UsersClientOptions> =
        },
      ]),
      routes,
@@ -183,11 +197,23 @@ index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dd7df8f17a81f3a365c79555d02488fb
    });
  
  export default users;
+diff --git a/client/user-client.ts b/client/user-client.ts
+index 4be706a43bf10e926cc18a85b7eac1cc1d11d119..e977d1eb2d9f2dc34395ded5eaf50b5518de724a 100644
+--- a/client/user-client.ts
++++ b/client/user-client.ts
+@@ -43,6 +43,7 @@ export interface ManagedUser {
+   readonly emailVerified: boolean;
+   readonly disabledAt: string | null;
+   readonly createdAt: string;
++  readonly canResetPassword?: boolean;
+   readonly updatedAt: string;
+   readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
+ }
 diff --git a/dist/client/pages/users/user-form.d.ts b/dist/client/pages/users/user-form.d.ts
-index 82ce6f241cb564464eb340887df7e4e12f1a8489..0a10ab1b0bfefbe4eb8fc99f6857672ff3fcf0db 100644
+index 82ce6f241cb564464eb340887df7e4e12f1a8489..8cc692d43d969cf4c8a2e63cd4cfd90293cd1785 100644
 --- a/dist/client/pages/users/user-form.d.ts
 +++ b/dist/client/pages/users/user-form.d.ts
-@@ -1,8 +1,11 @@
+@@ -1,8 +1,12 @@
 -import type { ReactElement } from 'react';
 +import type { ComponentType, ReactElement } from 'react';
  /**
@@ -198,15 +224,16 @@ index 82ce6f241cb564464eb340887df7e4e12f1a8489..0a10ab1b0bfefbe4eb8fc99f6857672f
 -export default function UserForm(): ReactElement;
 +export default function UserForm(props?: { readonly editAction?: ComponentType<{
 +    readonly userId: string;
++    readonly canResetPassword: boolean;
 +    readonly disabled: boolean;
 +  }> }): ReactElement;
  //# sourceMappingURL=user-form.d.ts.map
 \ No newline at end of file
 diff --git a/dist/client/plugin.d.ts b/dist/client/plugin.d.ts
-index 8dd67a0b98e68d0f8346f4247e499a383de36747..6b257dec7bbafaeefabbd2f265d45dbe74f79ba6 100644
+index 8dd67a0b98e68d0f8346f4247e499a383de36747..641948ac86ce1af1a1fc705300a519580c40a785 100644
 --- a/dist/client/plugin.d.ts
 +++ b/dist/client/plugin.d.ts
-@@ -1,7 +1,13 @@
+@@ -1,7 +1,14 @@
  import { type AppClientRouteComponentLoader, type AppClientPluginFactory } from '@nocobase/app-client/plugins';
 +import type { ComponentType } from 'react';
  export interface UsersClientOptions {
@@ -215,13 +242,26 @@ index 8dd67a0b98e68d0f8346f4247e499a383de36747..6b257dec7bbafaeefabbd2f265d45dbe
 +  /** Renders an independent action below a loaded user's profile form. */
 +  readonly editAction?: ComponentType<{
 +    readonly userId: string;
++    readonly canResetPassword: boolean;
 +    readonly disabled: boolean;
 +  }>;
  }
  /**
   * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
+diff --git a/dist/client/user-client.d.ts b/dist/client/user-client.d.ts
+index cf13a619642fa4c10dda20372a4a6afea198c037..0881b0a9c581ee801c42b1fc9d1eac60e72c8cb6 100644
+--- a/dist/client/user-client.d.ts
++++ b/dist/client/user-client.d.ts
+@@ -38,6 +38,7 @@ export interface ManagedUser {
+     readonly emailVerified: boolean;
+     readonly disabledAt: string | null;
+     readonly createdAt: string;
++    readonly canResetPassword?: boolean;
+     readonly updatedAt: string;
+     readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
+ }
 diff --git a/dist/server/route-kit.d.ts b/dist/server/route-kit.d.ts
-index 604df9210819705b9d5fb962cffa72f6804f42df..4111d310bffe54d11d0915c5391488bd1daa3793 100644
+index 604df9210819705b9d5fb962cffa72f6804f42df..5bcbfcf2e12573cecd78ffb0ac85e44799b6e3dc 100644
 --- a/dist/server/route-kit.d.ts
 +++ b/dist/server/route-kit.d.ts
 @@ -19,6 +19,7 @@ import { type AuthorizedContext } from './routes/support.js';
@@ -232,11 +272,21 @@ index 604df9210819705b9d5fb962cffa72f6804f42df..4111d310bffe54d11d0915c5391488bd
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
   * the caller's authorization context (`authz`). A route's handlers get it from the kit's middleware; the route file
+@@ -30,7 +31,8 @@ export interface UsersApiEnv {
+     };
+ }
+ /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
+-export declare function toDirectoryUser(user: ManagedUser): Pick<ManagedUser, keyof typeof ManagedUserSchema.shape>;
++export declare function toDirectoryUser(user: ManagedUser): Pick<ManagedUser, Exclude<keyof typeof ManagedUserSchema.shape, 'canResetPassword'>>;
++export declare function withResetPasswordAccess(container: ServiceContainer, context: Context<UsersApiEnv>, users: readonly ManagedUser[]): Promise<(ManagedUser & { canResetPassword: boolean })[]>;
+ /** An operation the user-management audit log names, with its translated label. */
+ export type UserAuditOperation = Parameters<typeof auditOperationName>[0];
+ /**
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 82d77187e9b6cdb0891ff27c340c453d4f02d768..3a0b336745734afb1010278cb4f818c439c4731e 100644
+index 82d77187e9b6cdb0891ff27c340c453d4f02d768..29f049c5fdd1f22b79595b6d63a197d12c103e80 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
-@@ -20,6 +20,22 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
+@@ -20,6 +20,47 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
  import { userManagementServiceToken, } from './tokens.js';
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
@@ -256,10 +306,35 @@ index 82d77187e9b6cdb0891ff27c340c453d4f02d768..3a0b336745734afb1010278cb4f818c4
 +  };
 +}
 +
++// Apply the same target policy as resetPassword, once per visible page or detail.
++export async function withResetPasswordAccess(container, context, users) {
++    if (!users.length)
++        return [];
++    const policy = await context.get('authz').policy(USERS_ACTIONS.resetPassword).catch((error) => {
++        if (error instanceof AuthorizationDeniedError)
++            return undefined;
++        throw error;
++    });
++    const all = policy?.read === true || policy?.read?.scope === true;
++    const allowed = new Set();
++    if (policy?.read && !all) {
++        const rows = await container.resolve(databaseManagerToken)
++            .repository('user')
++            .withPolicy(policy)
++            .findMany({
++                select: (s) => s.fields('id'),
++                filter: (f) => f.or(users.map(({ id }) => f.string('id').eq(id))),
++            });
++        for (const row of rows)
++            allowed.add(row.id);
++    }
++    return users.map((user) => ({ ...user, canResetPassword: all || allowed.has(user.id) }));
++}
++
  /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
  export function toDirectoryUser(user) {
      return {
-@@ -40,7 +56,8 @@ export function toDirectoryUser(user) {
+@@ -40,7 +81,8 @@ export function toDirectoryUser(user) {
   * anonymous request learns nothing else about the route.
   */
  export function requireSignIn(container, options = {}) {
@@ -309,6 +384,74 @@ index 1d815d18b37b92341d062f991d2a60a0250daa3a..825aaf767470bcd708576435c5e02d14
  import { authenticationToken } from '@nocobase/app-plugin-authentication';
  import { apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
+diff --git a/dist/server/routes/schemas.d.ts b/dist/server/routes/schemas.d.ts
+index d363cfc211cf9377a9d699148613c66253062cad..bfa570f6d3874cae1cf281121cb2517d84b8e8ce 100644
+--- a/dist/server/routes/schemas.d.ts
++++ b/dist/server/routes/schemas.d.ts
+@@ -113,6 +113,7 @@ export declare const PreferenceInput: z.ZodObject<{
+  * field of its own documents it with `ManagedUserSchema.extend({ ... })`, which is a new, unnamed schema.
+  */
+ export declare const ManagedUserSchema: z.ZodObject<{
++    canResetPassword: z.ZodOptional<z.ZodBoolean>;
+     id: z.ZodString;
+     name: z.ZodString;
+     username: z.ZodOptional<z.ZodString>;
+diff --git a/dist/server/routes/schemas.js b/dist/server/routes/schemas.js
+index d262032a0131d1983620a755c590fdaa864b99ee..97c1c54741ddb9cb966fc64871e022fe5dac5708 100644
+--- a/dist/server/routes/schemas.js
++++ b/dist/server/routes/schemas.js
+@@ -149,6 +149,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
+  */
+ export const ManagedUserSchema = z
+     .object({
++    canResetPassword: z.boolean().optional().meta({
++        description: 'Whether this account is in the signed-in user’s password reset scope. Returned by list and detail.',
++    }),
+     id: z.string(),
+     name: z.string(),
+     username: z.string().optional(),
+diff --git a/dist/server/routes/users/get.js b/dist/server/routes/users/get.js
+index 66106fb6b027d94298ea05975242505438b11e71..a044d3ba0647613b0ef6e6c2cf046b2e78ea0ed8 100644
+--- a/dist/server/routes/users/get.js
++++ b/dist/server/routes/users/get.js
+@@ -1,6 +1,6 @@
+ import { apiErrorResponse, apiErrorResponses, apiValidator, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+-import { handleUsersApiError, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, UserParams, } from '@nocobase/app-plugin-users/server/route-kit';
++import { handleUsersApiError, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, withResetPasswordAccess, UserParams, } from '@nocobase/app-plugin-users/server/route-kit';
+ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+ /** `GET /api/users/{userId}`: one user with their role scopes. */
+ const usersGetUser = defineApiRoutes(({ container }) => {
+@@ -19,7 +19,7 @@ const usersGetUser = defineApiRoutes(({ container }) => {
+         return context.json({
+             data: context.get('authz').identity.keyScope
+                 ? toDirectoryUser(user)
+-                : user,
++                : (await withResetPasswordAccess(container, context, [user]))[0],
+         });
+     });
+ });
+diff --git a/dist/server/routes/users/list.js b/dist/server/routes/users/list.js
+index 989b0ca9a5a9443a60848fc8f78f40f300ce7c31..8e9b5de559be7d1ea54e53e82bc67b68a2db7006 100644
+--- a/dist/server/routes/users/list.js
++++ b/dist/server/routes/users/list.js
+@@ -1,6 +1,6 @@
+ import { apiErrorResponse, apiErrorResponses, apiValidator, cliRoute, defineApiRoutes, describeRoute, listResponse, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+-import { handleUsersApiError, ListUsersQuery, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, UsersPageMeta, } from '@nocobase/app-plugin-users/server/route-kit';
++import { handleUsersApiError, ListUsersQuery, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, withResetPasswordAccess, UsersPageMeta, } from '@nocobase/app-plugin-users/server/route-kit';
+ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+ /** `GET /api/users`: a page of users. */
+ const usersListUsers = defineApiRoutes(({ container }) => {
+@@ -29,7 +29,7 @@ const usersListUsers = defineApiRoutes(({ container }) => {
+         return context.json({
+             data: context.get('authz').identity.keyScope
+                 ? page.items.map(toDirectoryUser)
+-                : page.items,
++                : await withResetPasswordAccess(container, context, page.items),
+             meta: { page: page.page, pageSize: page.pageSize, total: page.total },
+         });
+     });
 diff --git a/dist/server/services/users.js b/dist/server/services/users.js
 index bc2e09bf449927b8b732a485e322fa60c71b272c..057563b13622cc278b86ec3934e81e5ef02d983e 100644
 --- a/dist/server/services/users.js

@@ -159,54 +159,62 @@ test('an administrator resets a password and a member changes it before using th
   }
 });
 
+function grant(action: string, ...ids: string[]) {
+  const user = ids.length ? { type: 'records', ids } : 'allRecords';
+  return { action, policy: { type: 'composite', scopes: { user } } };
+}
+
+async function grantRole(
+  page: Page,
+  suffix: string,
+  actions: ReturnType<typeof grant>[],
+) {
+  const key = `password-role-${randomUUID().slice(0, 8)}`;
+  const role = `${key}-${suffix}`;
+  expect(
+    (
+      await post(page, 'authorization/permissionSets', {
+        key: role,
+        grants: [
+          {
+            resource: { type: 'page', id: 'settings.users' },
+            actions: [{ action: 'access' }],
+          },
+          {
+            resource: { type: 'resource', id: 'users' },
+            actions,
+          },
+        ],
+      })
+    ).ok(),
+  ).toBe(true);
+  return role;
+}
+
+async function createAccount(page: Page, role: string, name?: string) {
+  const username = `password${randomUUID().slice(0, 8)}`;
+  const response = await post(page, 'users', {
+    username,
+    name: name ?? 'Account ' + username,
+    email: `${username}@example.test`,
+    password: initial,
+    roleScopes: { app: [role] },
+  });
+  expect(response.status()).toBe(201);
+  const {
+    data: { id },
+  } = (await response.json()) as { data: { id: string } };
+  return { id, username };
+}
+
 test('the editor exposes reset to read-and-reset roles and hides it from read-only roles', async ({
   browser,
   page,
 }) => {
-  const key = `password-role-${randomUUID().slice(0, 8)}`;
   await login(page, adminUsername!, adminPassword!);
   await expect(page).toHaveURL((url) => [base, `${base}/`].includes(url.href));
-  async function grantRole(suffix: string, actions: string[]) {
-    const role = `${key}-${suffix}`;
-    expect(
-      (
-        await post(page, 'authorization/permissionSets', {
-          key: role,
-          grants: [
-            {
-              resource: { type: 'page', id: 'settings.users' },
-              actions: [{ action: 'access' }],
-            },
-            {
-              resource: { type: 'resource', id: 'users' },
-              actions: actions.map((action) => ({
-                action,
-                policy: { type: 'composite', scopes: { user: 'allRecords' } },
-              })),
-            },
-          ],
-        })
-      ).ok(),
-    ).toBe(true);
-    return role;
-  }
-  async function createAccount(role: string) {
-    const username = `password${randomUUID().slice(0, 8)}`;
-    const response = await post(page, 'users', {
-      username,
-      name: 'Account ' + username,
-      email: `${username}@example.test`,
-      password: initial,
-      roleScopes: { app: [role] },
-    });
-    expect(response.status()).toBe(201);
-    const {
-      data: { id },
-    } = (await response.json()) as { data: { id: string } };
-    return { id, username };
-  }
-  const readerRole = await grantRole('reader', ['view']);
-  const subject = await createAccount(readerRole);
+  const readerRole = await grantRole(page, 'reader', [grant('view')]);
+  const subject = await createAccount(page, readerRole);
   await page.goto(`${base}/settings/roles/${readerRole}/edit`);
   await page
     .getByRole('tab', { name: /^(系统设置|System settings)$/u })
@@ -214,9 +222,12 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
   await expect(page.getByText(/^(重置密码|Reset password)$/u)).toBeVisible();
   for (const mayReset of [false, true]) {
     const role = mayReset
-      ? await grantRole('resetter', ['view', 'resetPassword'])
+      ? await grantRole(page, 'resetter', [
+          grant('view'),
+          grant('resetPassword'),
+        ])
       : readerRole;
-    const { username } = await createAccount(role);
+    const { username } = await createAccount(page, role);
     const operator = await browser.newPage();
     try {
       await login(operator, username, initial, '/settings/users');
@@ -255,5 +266,68 @@ test('the editor exposes reset to read-and-reset roles and hides it from read-on
     } finally {
       await operator.close();
     }
+  }
+});
+
+test('one operator sees reset only for the in-scope account in the list and drawer', async ({
+  browser,
+  page,
+}) => {
+  await login(page, adminUsername!, adminPassword!);
+  await expect(page).toHaveURL((url) => [base, `${base}/`].includes(url.href));
+  const allowed = await createAccount(page, 'member', 'Account A');
+  const denied = await createAccount(page, 'member', 'Account B');
+  const role = await grantRole(page, 'scoped', [
+    grant('view', allowed.id, denied.id),
+    grant('resetPassword', allowed.id),
+  ]);
+  const { username } = await createAccount(page, role);
+  const operator = await browser.newPage();
+  try {
+    await login(operator, username, initial, '/settings/users');
+    await expect(operator).toHaveURL(`${base}/change-password`);
+    await changePassword(operator, initial, personalized);
+    await expect(operator).toHaveURL(`${base}/settings/users`);
+
+    const resetLabel = /^(重置密码|Reset password)$/u;
+    const row = (name: string) =>
+      operator.getByRole('row').filter({
+        has: operator.getByText(name, { exact: true }),
+      });
+    const first = row('Account A');
+    const second = row('Account B');
+    await expect(second).toBeVisible();
+    // With reset as the only action, the out-of-scope row has no menu or editor link.
+    await expect(second.getByRole('button')).toHaveCount(0);
+    await expect(second.getByRole('link', { name: 'Account B' })).toHaveCount(
+      0,
+    );
+    await first.getByRole('button', { name: /Account A/u }).click();
+    await expect(
+      operator.getByRole('menuitem', { name: resetLabel }),
+    ).toBeVisible();
+    if (evidence) await operator.screenshot({ path: `${evidence}/list.png` });
+    await operator.keyboard.press('Escape');
+
+    await first.getByRole('link', { name: 'Account A' }).click();
+    const drawer = operator.getByRole('dialog');
+    const name = drawer.getByLabel(/^(姓名|名称|Name)/u);
+    const button = drawer.getByRole('button', { name: resetLabel });
+    await expect(name).toHaveValue('Account A');
+    await expect(button).toBeVisible();
+    if (evidence)
+      await operator.screenshot({ path: `${evidence}/drawer-a.png` });
+
+    await operator.goto(`${base}/settings/users/${denied.id}/edit`);
+    await expect(name).toHaveValue('Account B');
+    await expect(button).toHaveCount(0);
+    if (evidence)
+      await operator.screenshot({ path: `${evidence}/drawer-b.png` });
+    const response = await post(operator, `users/${denied.id}/resetPassword`, {
+      password: reset,
+    });
+    expect(response.status()).toBe(403);
+  } finally {
+    await operator.close();
   }
 });

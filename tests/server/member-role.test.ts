@@ -368,6 +368,7 @@ test('invitations preserve explicit empty roles and existing account decisions',
 test('limits directory queries and account changes to the records of each action', async ({
   testApp,
   app,
+  request,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const password = 'Directory-test-123!';
@@ -387,6 +388,9 @@ test('limits directory queries and account changes to the records of each action
   };
   const editable = await create('directoryeditable');
   const visible = await create('directoryvisible');
+  for (const path of ['/users', '/users/' + visible]) {
+    expect((await request(path)).status).toBe(401);
+  }
   const role = 'directory-manager';
   const scoped = (action: string, ...ids: string[]) => ({
     action,
@@ -430,6 +434,20 @@ test('limits directory queries and account changes to the records of each action
     expect([editable, visible]).toContain(data[0].id);
   }
   expect((await operator.fetch('/users/' + admin.user.id)).status).toBe(404);
+  const directory = await operator.fetch('/users');
+  const accounts = [
+    { id: editable, canResetPassword: true },
+    { id: visible, canResetPassword: false },
+  ];
+  expect((await directory.json()).data).toEqual(
+    expect.arrayContaining(
+      accounts.map((account) => expect.objectContaining(account)),
+    ),
+  );
+  for (const account of accounts) {
+    const detail = await operator.fetch('/users/' + account.id);
+    expect((await detail.json()).data).toMatchObject(account);
+  }
   const reset = (id: string) =>
     operator.fetch(
       '/users/' + id + '/resetPassword',

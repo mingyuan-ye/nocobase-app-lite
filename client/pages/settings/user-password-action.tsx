@@ -20,12 +20,14 @@ import { Label } from '#components/ui/label';
 
 export function UserPasswordAction({
   userId,
+  canResetPassword,
   disabled,
 }: {
   readonly userId: string;
+  readonly canResetPassword: boolean;
   readonly disabled: boolean;
 }): ReactElement | null {
-  const can = useUserPermission('resetPassword');
+  const canReset = useUserPermission('resetPassword') && canResetPassword;
   const { t } = useTranslation(APP_NS);
   const api = useApiClient();
   const toaster = useToaster();
@@ -34,7 +36,7 @@ export function UserPasswordAction({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
 
-  if (!can) return null;
+  if (!canReset) return null;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
