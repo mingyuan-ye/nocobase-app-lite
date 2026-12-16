@@ -2,7 +2,7 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.4`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.6`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
@@ -47,7 +47,7 @@ pnpm nocobase skills sync
 | `api-keys`                                       | 为外部系统提供受权限约束的 API 访问                                       |
 | `authz-sharing-rules`、`authz-restriction-rules` | 共享记录或进一步限制数据访问                                              |
 | `database-explorer`、`foundation`                | 数据库浏览和插件清单                                                      |
-| `config`                                         | 查看应用配置，运行时设置由所属功能或 CLI 管理                             |
+| `config`                                         | 查看应用配置，在系统设置中管理应用名称、标志、主题、布局和默认语言        |
 
 ## 开发指引与项目记忆
 
@@ -60,7 +60,7 @@ pnpm nocobase skills sync
 ## 跟进官方模板升级
 
 1. 按应用内的 [模板升级 Skill](.agents/skills/nocobase-app-upgrade/SKILL.md) 选择目标版本，在独立目录准备新官方模板。对照旧官方模板和当前精简模板，识别上游更新与团队改动。
-2. 在新模板上重放本页的插件裁剪。先用 `pnpm nocobase package remove <完整包名> --dry-run` 查看影响，再执行删除并清理专用源码、配置及测试。保留项目概览首页，并恢复简体中文、浅色、关闭注册和 PostgreSQL 默认值，然后运行 `pnpm nocobase skills sync`。
+2. 在新模板上重放本页的插件裁剪。先清理专用源码、配置及测试中的引用，保留插件注册和依赖声明交给 CLI 处理。先应用 Users 补丁和可选依赖配置，再移除 `api-keys`，然后移除 `notification`。每个包先用 `pnpm nocobase package remove <完整包名> --dry-run` 查看影响，再去掉 `--dry-run` 执行。保留项目概览首页，并恢复简体中文、浅色、关闭注册和 PostgreSQL 默认值，然后运行 `pnpm nocobase skills sync`。
 3. 对比裁剪前后的差异，核对依赖、锁文件、插件注册与页面，保留已有应用的业务代码和已执行迁移。运行 `pnpm check` 和 `pnpm build --target linux-x64 --node-version 24 --tar`，并在本地 PostgreSQL 验证登录、系统设置、管理员重置密码和首次登录改密后更新基线。
 
 ## Studio 新项目初始化提示
@@ -75,7 +75,8 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
-- 待发布的 `v1.7.0` 同步官方模板 `3.0.0-beta.4`，保留八个插件、页面与团队默认设置，适配新版用户授权和个人偏好，继续保留重置密码和首次登录改密。
+- 待发布的 `v1.8.0` 同步官方模板 `3.0.0-beta.6`，支持插件扩展账户菜单、即时应用默认语言和自定义 CLI 登录标识。系统设置入口与首页菜单行对齐，保留应用名称与版本页脚。插件和页面清单不变。
+- `v1.7.0` 同步官方模板 `3.0.0-beta.4`，保留八个插件、页面与团队默认设置，适配新版用户授权和个人偏好，继续保留重置密码和首次登录改密。
 - 待发布（合并后打下一个次版本标签）：精简开发入口，保留按需阅读的完整规则，加入三份项目记忆骨架、关联测试和全量测试摘要命令。
 - 待发布：同步官方模板 `3.0.0-beta.1`，沿用八个插件，并让重置密码与首次改密表单按当前语言显示密码长度错误。
 - 待发布：Studio 初始化提示词改用最新版本标签，并补上 `client/runtime.ts`、`client/service-provider.ts` 的包名改名和 `pnpm test` 检查，避免新项目首次部署时因 template-package-name 测试失败而中止。

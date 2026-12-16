@@ -178,11 +178,11 @@ export function AppLayout({
               }
               footer={
                 <>
-                  {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                  {/* Match the business menu's row size while keeping System settings outside the scrolling area. */}
                   {!inSettings &&
                   systemSettings.entry === 'sidebar' &&
                   settingsEntry.length ? (
-                    <div className='shrink-0 border-t border-sidebar-border'>
+                    <div className='app-navigation shrink-0 border-t border-sidebar-border'>
                       <NavigationMenu
                         items={settingsEntry}
                         label={t('settings.title')}

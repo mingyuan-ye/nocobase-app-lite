@@ -1042,7 +1042,9 @@ describe('configured shell', () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       layout: { sidebarFooter: 'compact' },
     });
-    fireEvent.click(screen.getByRole('link', { name: 'System settings' }));
+    const settingsLink = screen.getByRole('link', { name: 'System settings' });
+    expect(settingsLink.closest('.app-navigation')).not.toBeNull();
+    fireEvent.click(settingsLink);
     expect(
       document.querySelector('[data-slot=sidebar-footer]'),
     ).toHaveAttribute('data-footer', 'compact');

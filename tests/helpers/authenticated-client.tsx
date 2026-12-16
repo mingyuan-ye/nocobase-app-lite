@@ -6,6 +6,7 @@ import { afterAll, beforeAll, onTestFinished, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import { renderWithApp } from '@nocobase/app-testing/client';
+import type { AppClientPlugin } from '@nocobase/app-client/plugins';
 import authorization from '@nocobase/app-plugin-authorization/client/plugin';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { PermissionGrant } from '@nocobase/authorization/core';
@@ -33,6 +34,7 @@ export async function renderAuthenticatedClient(
     locale?: string;
     /** `false` leaves out the default-access plugin, as an application without them. */
     rulePlugins?: boolean;
+    extraPlugins?: readonly AppClientPlugin[];
     prepare?: (server: TestApp, session: TestSession) => Promise<void>;
     namespaces?: NonNullable<Parameters<typeof renderWithApp>[1]>['namespaces'];
     beforeRequest?: (request: Request) => void | Promise<void>;
@@ -175,6 +177,7 @@ async function renderClient(
       authentication(),
       authorization(),
       ...(options.rulePlugins === false ? [] : [defaultAccess()]),
+      ...(options.extraPlugins ?? []),
     ],
     namespace: packageMetadata.name,
     namespaces: {
