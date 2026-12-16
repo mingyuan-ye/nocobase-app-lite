@@ -24,6 +24,8 @@ Navigation groups retain their expanded or collapsed state while the navigation 
 
 ## Account menu and session
 
+Plugins can contribute `userMenuItems` between Personal settings and Language. Render each item in the dropdown and its optional overlay alongside the dropdown so closing the menu leaves the overlay mounted.
+
 Personal settings is the account menu's first item. Theme lives in the account menu as a submenu beside Language, rather than a separate header action. Both are shortcuts to the same preferences as the Language and appearance personal settings page, which shares `useLocaleChange` with the Language submenu. `client/theme/theme-settings.tsx` renders menu radio groups for color mode and theme preset; the existing theme providers own selection, persistence and restoration. Keep it inside `DropdownMenuContent` for pointer, touch and keyboard navigation.
 
 The account menu checks Better Auth sign-out results before refreshing the session and shows a localized error toast for API or network failures. Preserve this behavior when upgrading the shell; navigation alone does not revoke a session.

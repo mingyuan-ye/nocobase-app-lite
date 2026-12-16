@@ -5,11 +5,17 @@ import {
 } from '@nocobase/app-plugin-authentication/server';
 import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
+import manifest from '../../package.json' with { type: 'json' };
+
 /**
- * The command-line clients that may sign in through the browser (`deviceAuthorization()`): `nocobase-cli`, the id
- * `@nocobase/app-cli-client` sends unless a branded CLI names its own. Add the id of any other CLI that should sign in.
+ * The command-line clients that may sign in through the browser (`deviceAuthorization()`) include the application's
+ * configured client and the default client used by @nocobase/app-cli-client.
  */
-const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
+const configuredClientId = manifest.nocobase?.cli?.auth?.clientId;
+const CLI_CLIENT_IDS = new Set(['nocobase-cli']);
+if (typeof configuredClientId === 'string' && configuredClientId.trim()) {
+  CLI_CLIENT_IDS.add(configuredClientId.trim());
+}
 
 // Select a named sender with passwordReset.mailer; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
 // Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.
@@ -30,7 +36,7 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
         verificationUri: '/device',
         expiresIn: '10m',
         interval: '5s',
-        validateClient: (clientId) => CLI_CLIENT_IDS.includes(clientId),
+        validateClient: (clientId) => CLI_CLIENT_IDS.has(clientId),
       }),
       bearer(),
     ],
