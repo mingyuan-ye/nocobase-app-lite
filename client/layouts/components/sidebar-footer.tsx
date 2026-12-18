@@ -39,7 +39,7 @@ export function AppSidebarFooter(): ReactElement | null {
   return (
     <SidebarFooter
       data-footer={compact ? 'compact' : 'default'}
-      className='shrink-0 border-t border-sidebar-border px-4 py-3 text-xs'
+      className='shrink-0 border-t border-sidebar-border px-4 text-xs'
     >
       {custom ? (
         <>
