@@ -10,6 +10,7 @@ import {
   Link,
   Outlet,
   RouterProvider,
+  useLocation,
 } from 'react-router';
 import {
   createTestI18nRuntime,
@@ -208,11 +209,12 @@ export default function Overlay() {
 }
 
 function MobileOverlays() {
+  const { key } = useLocation();
   const [preview, setPreview] = useState(false);
   const [actions, setActions] = useState(false);
   const [rename, setRename] = useState(false);
   return (
-    <main className='space-y-4 p-6'>
+    <main className='space-y-4 p-6' data-location-key={key}>
       <h1>Application instances</h1>
       <div className='flex gap-2'>
         <Button nativeButton={false} render={<Link to='details' />}>
