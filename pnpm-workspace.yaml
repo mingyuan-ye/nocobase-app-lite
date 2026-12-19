@@ -32,6 +32,7 @@ trustLockfile: true
 strictDepBuilds: false
 
 patchedDependencies:
+  '@nocobase/app-cli@3.0.0-beta.1': patches/@nocobase__app-cli@3.0.0-beta.1.patch
   '@nocobase/app-plugin-authentication@3.0.0-beta.1': patches/@nocobase__app-plugin-authentication@3.0.0-beta.1.patch
   '@nocobase/app-plugin-authorization@3.0.0-beta.1': patches/@nocobase__app-plugin-authorization@3.0.0-beta.1.patch
   '@nocobase/app-plugin-users@3.0.0-beta.1': patches/@nocobase__app-plugin-users@3.0.0-beta.1.patch
