@@ -5,6 +5,28 @@ const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/navigation-badges.html`;
 
+test.describe('phone sidebar navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Back returns home after selecting Users twice', async ({ page }) => {
+    await page.goto(fixture);
+    const home = page.getByRole('heading', { name: 'Home' });
+    await expect(home).toBeVisible();
+
+    const sidebar = page.getByRole('dialog', { name: 'Navigation' });
+    for (let visit = 0; visit < 2; visit++) {
+      await page.getByRole('button', { name: 'Open navigation' }).tap();
+      await sidebar.getByRole('link', { name: 'Users' }).tap();
+      await expect(sidebar).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(fixture);
+    await expect(home).toBeVisible();
+  });
+});
+
 /** Each row's label, count and expand button edges, and whether the label is cut short. */
 async function rows(page: Page) {
   return page

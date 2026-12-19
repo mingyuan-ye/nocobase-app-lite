@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
+import { NavigationGuardProvider } from '@nocobase/app-client';
+import { DataTableFilterSheet } from '../../client/components/data-table/filters';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  createMemoryRouter,
+  Link,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import {
   createTestI18nRuntime,
   TestI18nProvider,
@@ -11,6 +22,7 @@ import { Spinner } from '../../client/components/ui/spinner';
 import {
   Dialog,
   DialogClose,
+  DialogTrigger,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -21,12 +33,21 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
+  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../client/components/ui/alert-dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '../../client/components/ui/sheet';
 import { RouteDialog } from '../../client/components/route-dialog';
 import { RouteDrawer } from '../../client/components/route-drawer';
 import enUS from '../../client/locales/en-US';
@@ -187,6 +208,98 @@ export default function Overlay() {
   );
 }
 
+function MobileOverlays() {
+  const { key } = useLocation();
+  const [preview, setPreview] = useState(false);
+  const [actions, setActions] = useState(false);
+  const [rename, setRename] = useState(false);
+  return (
+    <main className='space-y-4 p-6' data-location-key={key}>
+      <h1>Application instances</h1>
+      <div className='flex gap-2'>
+        <Button nativeButton={false} render={<Link to='details' />}>
+          Instance details
+        </Button>
+        <Button variant='outline' onClick={() => setPreview(true)}>
+          Preview logo
+        </Button>
+        <Sheet open={actions} onOpenChange={setActions}>
+          <SheetTrigger render={<Button variant='outline' />}>
+            Actions
+          </SheetTrigger>
+          <SheetContent side='bottom'>
+            <SheetHeader>
+              <SheetTitle>Instance actions</SheetTitle>
+              <SheetDescription>Choose what to do next.</SheetDescription>
+            </SheetHeader>
+            <Button
+              className='m-4'
+              onClick={() => {
+                // One tap closes this layer and opens the next one.
+                setActions(false);
+                setRename(true);
+              }}
+            >
+              Rename instance
+            </Button>
+          </SheetContent>
+        </Sheet>
+        <DataTableFilterSheet count={0}>
+          <label>
+            Status
+            <Input placeholder='All statuses' />
+          </label>
+        </DataTableFilterSheet>
+      </div>
+      <Dialog open={preview} onOpenChange={setPreview}>
+        <DialogContent>
+          <DialogTitle>logo-mark.png</DialogTitle>
+          <img src='../../assets/logo-mark.png' alt='Logo' />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={rename} onOpenChange={setRename}>
+        <DialogContent>
+          <DialogTitle>Rename instance</DialogTitle>
+          <Input aria-label='New name' placeholder='New name' />
+        </DialogContent>
+      </Dialog>
+      <Outlet />
+    </main>
+  );
+}
+
+function MobileDetails() {
+  return (
+    <RouteDrawer title='Instance details'>
+      <div className='space-y-4'>
+        <Input aria-label='Name' defaultValue='Workspace' />
+        <Dialog>
+          <DialogTrigger render={<Button />}>Edit instance</DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Edit instance</DialogTitle>
+            <Input aria-label='Description' placeholder='Description' />
+            <AlertDialog>
+              <AlertDialogTrigger render={<Button />}>
+                Save changes
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogTitle>Save changes?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Apply these changes to the workspace.
+                </AlertDialogDescription>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction>Save</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </RouteDrawer>
+  );
+}
+
 const router = createMemoryRouter(
   [
     {
@@ -210,6 +323,18 @@ router.subscribe((state) => {
 });
 createRoot(document.getElementById('root')!).render(
   <TestI18nProvider runtime={runtime}>
-    <RouterProvider router={router} />
+    {kind === 'mobile' ? (
+      <BrowserRouter>
+        <NavigationGuardProvider>
+          <Routes>
+            <Route path={location.pathname} element={<MobileOverlays />}>
+              <Route path='details' element={<MobileDetails />} />
+            </Route>
+          </Routes>
+        </NavigationGuardProvider>
+      </BrowserRouter>
+    ) : (
+      <RouterProvider router={router} />
+    )}
   </TestI18nProvider>,
 );

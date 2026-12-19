@@ -5,11 +5,12 @@ import {
 } from '@nocobase/i18n/testing';
 import { Inbox, Mail } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, Route, Routes } from 'react-router';
 
 import {
   AppSidebar,
   AppSidebarProvider,
+  AppSidebarToggle,
 } from '../../client/layouts/components/app-sidebar';
 import { NavigationMenu } from '../../client/layouts/components/navigation-menu';
 import { SettingsNavigation } from '../../client/layouts/components/settings-navigation';
@@ -71,7 +72,7 @@ const settings: RouteNavigationItem[] = [
 
 createRoot(document.getElementById('root')!).render(
   <TestI18nProvider runtime={runtime}>
-    <MemoryRouter>
+    <BrowserRouter basename={window.location.pathname}>
       <SidebarPreferenceProvider
         value={createAppSidebarPreferenceStore('/fixture')}
       >
@@ -88,8 +89,13 @@ createRoot(document.getElementById('root')!).render(
               selectedKey='settings-page'
             />
           </AppSidebar>
+          <AppSidebarToggle />
+          <Routes>
+            <Route path='/' element={<h1>Home</h1>} />
+            <Route path='/settings-page' element={<h1>Users</h1>} />
+          </Routes>
         </AppSidebarProvider>
       </SidebarPreferenceProvider>
-    </MemoryRouter>
+    </BrowserRouter>
   </TestI18nProvider>,
 );
