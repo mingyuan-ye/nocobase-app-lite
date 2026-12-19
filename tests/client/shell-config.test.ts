@@ -2,12 +2,15 @@ import { createAppClientConfig } from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 
 import {
+  allowsCustomSidebarFooter,
   DEFAULT_LOGO,
   readShellConfig,
+  resolveSidebarEdition,
 } from '../../client/lib/shell-config.js';
 
-const read = (rawConfig: Record<string, unknown>) =>
-  readShellConfig(createAppClientConfig({ rawConfig }));
+// The sidebar footer's own text is a Professional and Enterprise feature; these cases read it where it is offered.
+const read = (rawConfig: Record<string, unknown>, customFooterAllowed = true) =>
+  readShellConfig(createAppClientConfig({ rawConfig }), customFooterAllowed);
 
 describe('shell configuration', () => {
   it('defaults to the sidebar entry, the full footer and the NocoBase brand', () => {
@@ -16,7 +19,7 @@ describe('shell configuration', () => {
         title: 'NocoBase',
         logo: DEFAULT_LOGO,
         customLogo: false,
-        watermark: true,
+        watermark: { kind: 'builtin' },
       },
       systemSettings: { entry: 'sidebar', enabled: true },
       sidebarFooter: 'default',
@@ -64,12 +67,26 @@ describe('shell configuration', () => {
     ).toBe('https://cdn.example/m.svg');
   });
 
-  it('turns the watermark off for a custom logo unless it is asked for', () => {
-    expect(read({ app: { logo: '/a.svg' } }).brand.watermark).toBe(false);
+  it('draws the NocoBase watermark, an image of its own, or none, whatever the logo', () => {
+    const watermark = (app: Record<string, unknown>) =>
+      read({ app }).brand.watermark;
+    // Left out, the NocoBase geometry, a custom logo or not.
+    expect(watermark({ logo: '/a.svg' })).toEqual({ kind: 'builtin' });
+    expect(watermark({ watermark: '/assets/w.svg' })).toEqual({
+      kind: 'image',
+      url: '/assets/w.svg',
+    });
     expect(
-      read({ app: { logo: '/a.svg', watermark: true } }).brand.watermark,
-    ).toBe(true);
-    expect(read({ app: { watermark: false } }).brand.watermark).toBe(false);
+      watermark({ watermark: ' /api/config/appearance/assets/w.png ' }),
+    ).toEqual({ kind: 'image', url: '/api/config/appearance/assets/w.png' });
+    // Empty is none, and never falls back to the NocoBase geometry.
+    expect(watermark({ watermark: '' })).toBeUndefined();
+    // What earlier versions stored keeps its meaning.
+    expect(watermark({ logo: '/a.svg', watermark: true })).toEqual({
+      kind: 'builtin',
+    });
+    expect(watermark({ watermark: false })).toBeUndefined();
+    expect(watermark({ watermark: 'watermark.svg' })).toBeUndefined();
   });
 
   it('ignores addresses a logo or icon may not have, and values of the wrong shape', () => {
@@ -141,5 +158,46 @@ describe('shell configuration', () => {
     expect(read({ layout: { sidebarFooter: 'compact' } }).sidebarFooter).toBe(
       'compact',
     );
+  });
+
+  it('keeps the NocoBase footer instead of the application’s own text outside Professional and Enterprise', () => {
+    const own = { layout: { sidebarFooter: { title: 'Acme' } } };
+    expect(read(own, false).sidebarFooter).toBe('default');
+    expect(
+      read({ layout: { sidebarFooter: 'compact' } }, false).sidebarFooter,
+    ).toBe('compact');
+    expect(allowsCustomSidebarFooter('ce')).toBe(false);
+    expect(allowsCustomSidebarFooter(undefined)).toBe(false);
+    expect(allowsCustomSidebarFooter('pro')).toBe(true);
+    expect(allowsCustomSidebarFooter('ee')).toBe(true);
+  });
+
+  it('maps product editions from explicit metadata or official template packages', () => {
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-default'),
+    ).toBe('ce');
+    expect(resolveSidebarEdition(undefined, '@nocobase/app-template-pro')).toBe(
+      'pro',
+    );
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-enterprise'),
+    ).toBe('ee');
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-multi-portal'),
+    ).toBe('ee');
+    expect(resolveSidebarEdition('pro', '@nocobase/app-template-default')).toBe(
+      'pro',
+    );
+    expect(resolveSidebarEdition('enterprise', undefined)).toBe('ee');
+    expect(resolveSidebarEdition('community', undefined)).toBe('ce');
+    expect(
+      resolveSidebarEdition(undefined, '@acme/app-template-custom'),
+    ).toBeUndefined();
+    expect(resolveSidebarEdition('toString', undefined)).toBeUndefined();
+    expect(resolveSidebarEdition('constructor', undefined)).toBeUndefined();
+    expect(resolveSidebarEdition('__proto__', undefined)).toBeUndefined();
+    expect(
+      resolveSidebarEdition(undefined, '@nocobase/app-template-toString'),
+    ).toBeUndefined();
   });
 });

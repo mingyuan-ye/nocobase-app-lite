@@ -4,6 +4,7 @@ import {
 } from '@nocobase/app-client';
 import { useContext, useMemo } from 'react';
 
+import { allowsCustomSidebarFooter, appEdition } from './edition.js';
 import type {
   SidebarFooterConfig,
   SidebarFooterText,
@@ -38,8 +39,13 @@ export interface AppBranding {
   readonly logo: AppLogo;
   /** Whether the application configured its own logo: a white label, which drops the NocoBase marketing as well. */
   readonly customLogo: boolean;
-  readonly watermark: boolean;
+  /** What is drawn behind the content: the NocoBase geometry, an image of the application's own, or nothing. */
+  readonly watermark: AppWatermark | undefined;
 }
+
+export type AppWatermark =
+  | { readonly kind: 'builtin' }
+  | { readonly kind: 'image'; readonly url: string };
 
 type ConfigReader = Pick<AppClientConfig, 'get'>;
 
@@ -56,11 +62,14 @@ export const DEFAULT_LOGO: AppLogo = Object.freeze({
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
 const VARIANTS: readonly SidebarVariant[] = ['sidebar', 'floating', 'inset'];
 
-export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
+export function readShellConfig(
+  config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
+): ShellConfig {
   return {
     brand: readAppBranding(config),
     systemSettings: readSystemSettings(config),
-    sidebarFooter: readSidebarFooter(config),
+    sidebarFooter: readSidebarFooter(config, customFooterAllowed),
     sidebarVariant: readSidebarVariant(config),
   };
 }
@@ -74,10 +83,19 @@ export function readAppBranding(config: ConfigReader | undefined): AppBranding {
       typeof title === 'string' && title.trim() ? title.trim() : DEFAULT_TITLE,
     logo: logo ?? DEFAULT_LOGO,
     customLogo: logo !== undefined,
-    // A custom logo next to the NocoBase geometry would give the white label away, so it turns the watermark off
-    // unless the application asks for it.
-    watermark: typeof watermark === 'boolean' ? watermark : logo === undefined,
+    watermark: readWatermark(watermark),
   };
+}
+
+/**
+ * `client.app.watermark`: left out, the NocoBase geometry; an image address, that image; empty, none. `true` and
+ * `false` show or hide the geometry, as earlier versions stored them. An address that cannot be shown draws none.
+ */
+export function readWatermark(value: unknown): AppWatermark | undefined {
+  if (value === undefined || value === null || value === true)
+    return { kind: 'builtin' };
+  const url = imageUrl(value);
+  return url ? { kind: 'image', url } : undefined;
 }
 
 /**
@@ -116,12 +134,18 @@ export function readSystemSettings(
   };
 }
 
+/**
+ * `client.layout.sidebarFooter`: `default` unless valid. The application's own text is a Professional and Enterprise
+ * feature; elsewhere it gives the NocoBase footer.
+ */
 export function readSidebarFooter(
   config: ConfigReader | undefined,
+  customFooterAllowed: boolean = allowsCustomSidebarFooter(appEdition),
 ): SidebarFooterConfig {
   const value = config?.get<unknown>('layout.sidebarFooter');
   if (value === false || value === 'compact') return value;
   if (
+    customFooterAllowed &&
     isRecord(value) &&
     typeof value.title === 'string' &&
     value.title.trim()
@@ -186,3 +210,10 @@ function httpUrl(value: unknown): string | undefined {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+export {
+  allowsCustomSidebarFooter,
+  appEdition,
+  resolveSidebarEdition,
+  type ProductEdition,
+} from './edition.js';

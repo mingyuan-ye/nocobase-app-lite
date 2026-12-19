@@ -1,8 +1,8 @@
 diff --git a/client/pages/users/use-user-form.ts b/client/pages/users/use-user-form.ts
-index 81461f0783270e3b89e64bf628a4e4ae086127b6..a9aea2d8fd6b9a438b7d3db8b019ce8c9d862638 100644
+index 1d657582ce9de88398466acf1e41813ad464cdc7..38ae42f250003e558b5721b5035ee289d5bc4b5b 100644
 --- a/client/pages/users/use-user-form.ts
 +++ b/client/pages/users/use-user-form.ts
-@@ -272,6 +272,7 @@ export interface UserFormState<
+@@ -298,6 +298,7 @@ export interface UserFormState<
    readonly formId: string;
    /** The user being edited, as `GET /users/:userId` returned it, extra fields included. */
    readonly user: TUser | undefined;
@@ -10,7 +10,7 @@ index 81461f0783270e3b89e64bf628a4e4ae086127b6..a9aea2d8fd6b9a438b7d3db8b019ce8c
    /** The current values: the plugin's fields and those `extraFields` adds. */
    readonly values: UserFormValues & TExtra;
    /** Changes one field, as a control does, which makes the form unsaved. */
-@@ -645,6 +646,7 @@ export function useUserForm<
+@@ -683,6 +684,7 @@ export function useUserForm<
      userId,
      formId,
      user: initial,
@@ -19,10 +19,10 @@ index 81461f0783270e3b89e64bf628a4e4ae086127b6..a9aea2d8fd6b9a438b7d3db8b019ce8c
      setValue: change,
      field: (name) => ({
 diff --git a/client/pages/users/user-form-components.tsx b/client/pages/users/user-form-components.tsx
-index 26364e8d4aa4f44b9c28898beff8aad2b6fb1c6a..c05aacaf768d0df621ff6d30fc0c2f56d4c96647 100644
+index fcc21da1945916f823e3fc17d0829d854d496d28..a00034c53044c4dccf1b8d69389d0a8c18081c77 100644
 --- a/client/pages/users/user-form-components.tsx
 +++ b/client/pages/users/user-form-components.tsx
-@@ -315,9 +315,11 @@ export function UserFormFrame<
+@@ -325,9 +325,11 @@ export function UserFormFrame<
  >({
    form,
    children,
@@ -34,7 +34,7 @@ index 26364e8d4aa4f44b9c28898beff8aad2b6fb1c6a..c05aacaf768d0df621ff6d30fc0c2f56
  }): ReactElement {
    const { t } = useTranslation(USERS_NAMESPACE);
    const { creating, formId, frame } = form;
-@@ -419,6 +421,7 @@ export function UserFormFrame<
+@@ -433,6 +435,7 @@ export function UserFormFrame<
          footer={actions}
        >
          {body}
@@ -104,10 +104,10 @@ index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..5b0ae9fbd32eb7cee2077386b5845723
 +  return <UserFormContent key={userId ?? '$new'} {...props} />;
  }
 diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
-index ef11e45e72334fc97f7df5c31320623b674707bf..d8176e25d758d94b54f32ed49f5365876811dffc 100644
+index 5b45faa5a13c2da2b804087ac3fe89abc2135b18..6d8e3e9394dcabf919d4e18d25019df5d04d3080 100644
 --- a/client/pages/users/user-list-components.tsx
 +++ b/client/pages/users/user-list-components.tsx
-@@ -62,7 +62,7 @@ const PHONE_PLUS =
+@@ -64,7 +64,7 @@ const PHONE_PLUS =
  const SELECT_CONTENT =
    'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
  
@@ -116,7 +116,7 @@ index ef11e45e72334fc97f7df5c31320623b674707bf..d8176e25d758d94b54f32ed49f536587
  export function UserName({
    user,
  }: {
-@@ -70,8 +70,10 @@ export function UserName({
+@@ -72,8 +72,10 @@ export function UserName({
  }): ReactElement {
    const canUpdate = useUserPermission('edit');
    const canAssign = useUserPermission('assignRole');
@@ -125,10 +125,10 @@ index ef11e45e72334fc97f7df5c31320623b674707bf..d8176e25d758d94b54f32ed49f536587
    const location = useLocation();
 -  return canUpdate || canAssign ? (
 +  return canUpdate || canAssign || canReset ? (
-     <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
-       {user.name}
-     </RecordLink>
-@@ -153,7 +155,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
+     <RecordLink
+       to={{
+         pathname: `${encodeURIComponent(user.id)}/edit`,
+@@ -160,7 +162,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
    const canAssign = useUserPermission('assignRole');
    const canDisable = useUserPermission('disable');
    const canEnable = useUserPermission('enable');
@@ -198,7 +198,7 @@ index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dfe86133c470b4db6625352ffab360f6
  
  export default users;
 diff --git a/client/user-client.ts b/client/user-client.ts
-index 4be706a43bf10e926cc18a85b7eac1cc1d11d119..e977d1eb2d9f2dc34395ded5eaf50b5518de724a 100644
+index 47cf32d437359a4c0c29c4025219769cc26f5c3f..f49525d5f98691ed097d823d63b45a3188255c91 100644
 --- a/client/user-client.ts
 +++ b/client/user-client.ts
 @@ -43,6 +43,7 @@ export interface ManagedUser {
@@ -249,7 +249,7 @@ index 8dd67a0b98e68d0f8346f4247e499a383de36747..641948ac86ce1af1a1fc705300a51958
  /**
   * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
 diff --git a/dist/client/user-client.d.ts b/dist/client/user-client.d.ts
-index cf13a619642fa4c10dda20372a4a6afea198c037..0881b0a9c581ee801c42b1fc9d1eac60e72c8cb6 100644
+index e71fa82980a8218d4d1cae855ed9578d170795b9..8528085e30e22df0ceac744403ba9a56706d34d0 100644
 --- a/dist/client/user-client.d.ts
 +++ b/dist/client/user-client.d.ts
 @@ -38,6 +38,7 @@ export interface ManagedUser {
@@ -261,10 +261,10 @@ index cf13a619642fa4c10dda20372a4a6afea198c037..0881b0a9c581ee801c42b1fc9d1eac60
      readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
  }
 diff --git a/dist/server/route-kit.d.ts b/dist/server/route-kit.d.ts
-index 604df9210819705b9d5fb962cffa72f6804f42df..5bcbfcf2e12573cecd78ffb0ac85e44799b6e3dc 100644
+index 928f62a9e745636910b2e430c1112ae2798d1f00..19698f5be29ab44a4bf73dc9b5cc471dc2a0e89e 100644
 --- a/dist/server/route-kit.d.ts
 +++ b/dist/server/route-kit.d.ts
-@@ -19,6 +19,7 @@ import { type AuthorizedContext } from './routes/support.js';
+@@ -12,6 +12,7 @@ import { type AuthorizedContext } from './routes/support.js';
  import { type ManagedUser, type UserManagementService } from './tokens.js';
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
@@ -272,7 +272,7 @@ index 604df9210819705b9d5fb962cffa72f6804f42df..5bcbfcf2e12573cecd78ffb0ac85e447
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
   * the caller's authorization context (`authz`). A route's handlers get it from the kit's middleware; the route file
-@@ -30,7 +31,8 @@ export interface UsersApiEnv {
+@@ -23,7 +24,8 @@ export interface UsersApiEnv {
      };
  }
  /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
@@ -283,10 +283,10 @@ index 604df9210819705b9d5fb962cffa72f6804f42df..5bcbfcf2e12573cecd78ffb0ac85e447
  export type UserAuditOperation = Parameters<typeof auditOperationName>[0];
  /**
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 82d77187e9b6cdb0891ff27c340c453d4f02d768..29f049c5fdd1f22b79595b6d63a197d12c103e80 100644
+index 5f8ec515d39239eed27ec390605a3fe151db4559..cc1e4873d4a3b01c260af139162f6817ea8bd065 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
-@@ -20,6 +20,47 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
+@@ -22,6 +22,47 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
  import { userManagementServiceToken, } from './tokens.js';
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
@@ -334,7 +334,7 @@ index 82d77187e9b6cdb0891ff27c340c453d4f02d768..29f049c5fdd1f22b79595b6d63a197d1
  /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
  export function toDirectoryUser(user) {
      return {
-@@ -40,7 +81,8 @@ export function toDirectoryUser(user) {
+@@ -42,7 +83,8 @@ export function toDirectoryUser(user) {
   * anonymous request learns nothing else about the route.
   */
  export function requireSignIn(container, options = {}) {
@@ -344,6 +344,37 @@ index 82d77187e9b6cdb0891ff27c340c453d4f02d768..29f049c5fdd1f22b79595b6d63a197d1
  }
  /**
   * Check availability before validation. PATCH selects the policies it actually
+diff --git a/dist/server/routes/invitations/accept.js b/dist/server/routes/invitations/accept.js
+index e48437383cba825e7f31ba8283be48fc16e0192f..922bfc5506eb1eac2810fbeebebbf95d1b6611ed 100644
+--- a/dist/server/routes/invitations/accept.js
++++ b/dist/server/routes/invitations/accept.js
+@@ -1,4 +1,3 @@
+-import { isApiKeySession, scopedApiKeysToken, } from '@nocobase/app-plugin-api-keys/server';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { loggingToken } from '@nocobase/app-server/logging';
+ import { ApiError, apiErrorResponse, apiErrorResponses, apiValidator, apiRateLimitMiddleware, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+@@ -34,12 +33,18 @@ const usersAcceptInvitation = defineApiRoutes(({ container }) => {
+     }), apiValidator('json', AcceptInvitationInput), async (context) => {
+         checkToken(context.req.valid('json').token);
+         const auth = context.get('auth');
++        // Keep the plugin's custom key-header check when the optional peer is installed.
++        const keys = auth && await import('@nocobase/app-plugin-api-keys/server').catch((error) => {
++            if (error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes("Cannot find package '@nocobase/app-plugin-api-keys'"))
++                return undefined;
++            throw error;
++        });
+         if (auth &&
+             ((await authentication.isScopedSession(auth, context.req.raw)) ||
+-                isApiKeySession(auth, context.req.raw.headers) ||
+-                (container.has(scopedApiKeysToken) &&
++                (context.req.header('x-api-key') && auth.session.token === context.req.header('x-api-key')) ||
++                (keys && container.has(keys.scopedApiKeysToken) &&
+                     (await container
+-                        .resolve(scopedApiKeysToken)
++                        .resolve(keys.scopedApiKeysToken)
+                         .credentialScope(auth, context.req.raw)))))
+             throw new ApiError({
+                 status: 'PERMISSION_DENIED',
 diff --git a/dist/server/routes/preferences/list.js b/dist/server/routes/preferences/list.js
 index c177fb560cb8aab2fbf7cad620e1e06472c86b75..b11d6cba261b2719ee220c941ccf5f3a703e8b0f 100644
 --- a/dist/server/routes/preferences/list.js
@@ -385,10 +416,10 @@ index 1d815d18b37b92341d062f991d2a60a0250daa3a..825aaf767470bcd708576435c5e02d14
  import { apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/schemas.d.ts b/dist/server/routes/schemas.d.ts
-index d363cfc211cf9377a9d699148613c66253062cad..bfa570f6d3874cae1cf281121cb2517d84b8e8ce 100644
+index 22c52b8f9c9d16a383c3ce1f1dada68c85200746..d5503993e3e2c5e20510e8f3ae0fca2f29c5948e 100644
 --- a/dist/server/routes/schemas.d.ts
 +++ b/dist/server/routes/schemas.d.ts
-@@ -113,6 +113,7 @@ export declare const PreferenceInput: z.ZodObject<{
+@@ -116,6 +116,7 @@ export declare const PreferenceInput: z.ZodObject<{
   * field of its own documents it with `ManagedUserSchema.extend({ ... })`, which is a new, unnamed schema.
   */
  export declare const ManagedUserSchema: z.ZodObject<{
@@ -397,10 +428,10 @@ index d363cfc211cf9377a9d699148613c66253062cad..bfa570f6d3874cae1cf281121cb2517d
      name: z.ZodString;
      username: z.ZodOptional<z.ZodString>;
 diff --git a/dist/server/routes/schemas.js b/dist/server/routes/schemas.js
-index d262032a0131d1983620a755c590fdaa864b99ee..97c1c54741ddb9cb966fc64871e022fe5dac5708 100644
+index d5a246dfb1f10e3da790c63bf6f4729016cfe04f..f38c23eceed4309370aeb79bd4b27674fe2d7542 100644
 --- a/dist/server/routes/schemas.js
 +++ b/dist/server/routes/schemas.js
-@@ -149,6 +149,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
+@@ -157,6 +157,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
   */
  export const ManagedUserSchema = z
      .object({
@@ -411,18 +442,18 @@ index d262032a0131d1983620a755c590fdaa864b99ee..97c1c54741ddb9cb966fc64871e022fe
      name: z.string(),
      username: z.string().optional(),
 diff --git a/dist/server/routes/users/get.js b/dist/server/routes/users/get.js
-index 66106fb6b027d94298ea05975242505438b11e71..a044d3ba0647613b0ef6e6c2cf046b2e78ea0ed8 100644
+index 5e2ca5c648a7ca8f1425bd08ec8bc8bb0b1a1933..0596e584f480eceb1dd3d919c7787ca09be4c332 100644
 --- a/dist/server/routes/users/get.js
 +++ b/dist/server/routes/users/get.js
 @@ -1,6 +1,6 @@
- import { apiErrorResponse, apiErrorResponses, apiValidator, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { apiErrorResponse, apiErrorResponses, apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 -import { handleUsersApiError, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, UserParams, } from '@nocobase/app-plugin-users/server/route-kit';
 +import { handleUsersApiError, ManagedUserSchema, requireSignIn, guardUsers, toDirectoryUser, withResetPasswordAccess, UserParams, } from '@nocobase/app-plugin-users/server/route-kit';
  import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
  /** `GET /api/users/{userId}`: one user with their role scopes. */
  const usersGetUser = defineApiRoutes(({ container }) => {
-@@ -19,7 +19,7 @@ const usersGetUser = defineApiRoutes(({ container }) => {
+@@ -24,7 +24,7 @@ const usersGetUser = defineApiRoutes(({ container }) => {
          return context.json({
              data: context.get('authz').identity.keyScope
                  ? toDirectoryUser(user)
@@ -432,7 +463,7 @@ index 66106fb6b027d94298ea05975242505438b11e71..a044d3ba0647613b0ef6e6c2cf046b2e
      });
  });
 diff --git a/dist/server/routes/users/list.js b/dist/server/routes/users/list.js
-index 989b0ca9a5a9443a60848fc8f78f40f300ce7c31..8e9b5de559be7d1ea54e53e82bc67b68a2db7006 100644
+index 3017f432e93f313103fc68fdf1c9c094f9937912..a11d6d5ca7ac16161e06dd00c2c02fe055443b4e 100644
 --- a/dist/server/routes/users/list.js
 +++ b/dist/server/routes/users/list.js
 @@ -1,6 +1,6 @@
@@ -443,7 +474,7 @@ index 989b0ca9a5a9443a60848fc8f78f40f300ce7c31..8e9b5de559be7d1ea54e53e82bc67b68
  import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
  /** `GET /api/users`: a page of users. */
  const usersListUsers = defineApiRoutes(({ container }) => {
-@@ -29,7 +29,7 @@ const usersListUsers = defineApiRoutes(({ container }) => {
+@@ -30,7 +30,7 @@ const usersListUsers = defineApiRoutes(({ container }) => {
          return context.json({
              data: context.get('authz').identity.keyScope
                  ? page.items.map(toDirectoryUser)
@@ -453,10 +484,10 @@ index 989b0ca9a5a9443a60848fc8f78f40f300ce7c31..8e9b5de559be7d1ea54e53e82bc67b68
          });
      });
 diff --git a/dist/server/services/users.js b/dist/server/services/users.js
-index bc2e09bf449927b8b732a485e322fa60c71b272c..057563b13622cc278b86ec3934e81e5ef02d983e 100644
+index d2e75e2582589f7af69b99cba2fe854ec83041bc..bab52be43f30bbd1a5a7e64ba858b54f3f6d6bb8 100644
 --- a/dist/server/services/users.js
 +++ b/dist/server/services/users.js
-@@ -189,6 +189,10 @@ class DefaultUserManagementService {
+@@ -203,6 +203,10 @@ class DefaultUserManagementService {
          const user = await this.transaction(async (connection) => {
              const users = this.services.users.withConnection(connection);
              const created = await users.create(input);
@@ -466,8 +497,8 @@ index bc2e09bf449927b8b732a485e322fa60c71b272c..057563b13622cc278b86ec3934e81e5e
 +                .execute();
              // The create action has no record scope. Check the separate assignRole
              // policy against the new account before committing any requested roles.
-             if (Object.keys(submitted).length)
-@@ -346,6 +350,10 @@ class DefaultUserManagementService {
+             if (this.targetPolicies.length && Object.keys(submitted).length)
+@@ -368,6 +372,10 @@ class DefaultUserManagementService {
              await this.services.users
                  .withConnection(connection)
                  .resetPassword(userId, password);
@@ -477,12 +508,12 @@ index bc2e09bf449927b8b732a485e322fa60c71b272c..057563b13622cc278b86ec3934e81e5e
 +                .execute();
          });
      }
-     async revokeSessions(userId, actorId) {
+     async revokeSessions(userId, actorId = this.requestActorId) {
 diff --git a/package.json b/package.json
-index 29d05c54d0df1fef01816b265eb9dd14fdad41fc..e3a3169dd2fa33806827f5b224d81883a10c1e9b 100644
+index 6263a5f8898b8e6c162a44fc69694a0b08c3aca6..db09cb2dd9785170fc19023bd0177b2259b61b78 100644
 --- a/package.json
 +++ b/package.json
-@@ -163,6 +163,9 @@
+@@ -164,6 +164,9 @@
      "vitest": "^4.1.10"
    },
    "peerDependenciesMeta": {
@@ -493,10 +524,10 @@ index 29d05c54d0df1fef01816b265eb9dd14fdad41fc..e3a3169dd2fa33806827f5b224d81883
        "optional": true
      }
 diff --git a/server/route-kit.ts b/server/route-kit.ts
-index b8e57bc24be8e910a768e44a6222435d2e31b5ec..4f1d80b9baebcc2cce01e0dc789ab11e8b88f34e 100644
+index 22a11e35835f4d98154373e8a36e487e952704b9..bf84dce279e044a2937602d69e9e21ae7c62fd8f 100644
 --- a/server/route-kit.ts
 +++ b/server/route-kit.ts
-@@ -54,6 +54,22 @@ import {
+@@ -56,6 +56,22 @@ import {
  
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
@@ -519,6 +550,41 @@ index b8e57bc24be8e910a768e44a6222435d2e31b5ec..4f1d80b9baebcc2cce01e0dc789ab11e
  
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
+diff --git a/server/routes/invitations/accept.ts b/server/routes/invitations/accept.ts
+index 8e88713391b607677cb36c54d38f76f96056326b..a8d5ed6f377ca005aacc9f53a1d27e4701a98e41 100644
+--- a/server/routes/invitations/accept.ts
++++ b/server/routes/invitations/accept.ts
+@@ -1,7 +1,3 @@
+-import {
+-  isApiKeySession,
+-  scopedApiKeysToken,
+-} from '@nocobase/app-plugin-api-keys/server';
+ import { authenticationToken } from '@nocobase/app-plugin-authentication';
+ import { loggingToken } from '@nocobase/app-server/logging';
+ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+@@ -69,13 +65,19 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
+       async (context) => {
+         checkToken(context.req.valid('json').token);
+         const auth = context.get('auth');
++        // Keep the plugin's custom key-header check when the optional peer is installed.
++        const keys = auth && await import('@nocobase/app-plugin-api-keys/server').catch((error) => {
++            if (error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes("Cannot find package '@nocobase/app-plugin-api-keys'"))
++                return undefined;
++            throw error;
++        });
+         if (
+           auth &&
+           ((await authentication.isScopedSession(auth, context.req.raw)) ||
+-            isApiKeySession(auth, context.req.raw.headers) ||
+-            (container.has(scopedApiKeysToken) &&
++            (context.req.header('x-api-key') && auth.session.token === context.req.header('x-api-key')) ||
++            (keys && container.has(keys.scopedApiKeysToken) &&
+               (await container
+-                .resolve(scopedApiKeysToken)
++                .resolve(keys.scopedApiKeysToken)
+                 .credentialScope(auth, context.req.raw))))
+         )
+           throw new ApiError({
 diff --git a/server/routes/preferences/list.ts b/server/routes/preferences/list.ts
 index 2429352d62a372f673cf391c439ccfec79c6c188..a90e107547a1e6568372c8e75a8191128cb4df79 100644
 --- a/server/routes/preferences/list.ts

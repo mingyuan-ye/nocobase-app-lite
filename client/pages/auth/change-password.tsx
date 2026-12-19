@@ -16,7 +16,7 @@ import { safeReturnTo } from '#lib/return-to';
 import { AuthPage } from './shared.js';
 
 export default function ChangePasswordPage(): ReactElement | null {
-  const { client, isPending, refresh, session } = useAuthentication();
+  const { client, isPending, refresh, signedOut, session } = useAuthentication();
   const state: unknown = useLocation().state;
   const { t } = useTranslation();
   const [busy, setBusy] = useState<'change' | 'signOut'>();
@@ -74,14 +74,15 @@ export default function ChangePasswordPage(): ReactElement | null {
           );
           return;
         }
+        await refresh();
       } else {
         const result = await client.signOut();
         if (result.error) {
           setError(failure);
           return;
         }
+        signedOut();
       }
-      await refresh();
     } catch {
       setError(failure);
     } finally {

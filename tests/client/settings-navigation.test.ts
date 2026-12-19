@@ -1,4 +1,7 @@
-import { authorizationPages } from '../helpers/plugin-routes.js';
+import {
+  authorizationPages,
+  registeredPluginRoutes,
+} from '../helpers/plugin-routes.js';
 import {
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
@@ -7,6 +10,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
+import { createApplicationRoutes } from '../../client/routes.js';
 import shell from '../../client/pages/settings/shell-routes.js';
 import {
   buildDefaultSettingsMenu,
@@ -18,6 +22,8 @@ import {
   remaining,
   resolveSettingsMenu,
   submenu,
+  systemSettingsMenu,
+  type SettingsMenuNode,
 } from '../../client/config/settings-menu.js';
 import {
   buildRouteNavigation,
@@ -428,5 +434,176 @@ describe('Settings menu primitives', () => {
         { kind: 'divider', id: 'd3' },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('The default System settings menu', () => {
+  // The plugins this template registers in client/plugins.ts, in their order there. An edition or an application
+  // built on it registers more, whose pages take their own places in the menu; the menu below is the template's own.
+  // Name a plugin here when you add it to client/plugins.ts.
+  const templatePlugins = [
+    '@nocobase/app-plugin-authentication',
+    '@nocobase/app-plugin-authorization',
+    '@nocobase/app-plugin-authz-default-access',
+    '@nocobase/app-plugin-users',
+    '@nocobase/app-plugin-i18n',
+    '@nocobase/audit',
+    '@nocobase/app-plugin-scheduler',
+  ];
+  // Every page the application and those plugins register, with the options client/plugins.ts gives them.
+  const contributions = (...extra: AppClientRouteContribution[]) => [
+    {
+      packageName: app,
+      source: 'application' as const,
+      routes: createApplicationRoutes(),
+    },
+    ...templatePlugins.map(registeredPluginRoutes),
+    ...(extra.length > 0
+      ? [
+          {
+            packageName: '@example/pro',
+            source: 'plugin' as const,
+            routes: extra,
+          },
+        ]
+      : []),
+  ];
+  const menu = (
+    routes: readonly AppClientRegisteredRoute[],
+    denied = new Set<string>(),
+  ) =>
+    resolveSettingsMenu(
+      buildSettingsNavigation(routes, denied),
+      systemSettingsMenu,
+    );
+  // Pages by route name, a submenu as its name and its pages, and `|` for a divider.
+  const outline = (nodes: readonly SettingsMenuNode[]): unknown[] =>
+    nodes.map((node) =>
+      node.kind === 'divider'
+        ? '|'
+        : node.kind === 'item'
+          ? node.item.route.name
+          : [node.route?.name ?? node.id, outline(node.children)],
+    );
+  const key = (node: unknown) => (Array.isArray(node) ? node[0] : node);
+
+  it('orders the default menu without dividers and opens User management first', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const nodes = menu(routes);
+    const expected = [
+      'settingsUsers',
+      // Roles and permissions, opening on its first tab.
+      'settingsRoles',
+      'authenticationSettings',
+      'schedules',
+    ];
+    expect(outline(nodes)).not.toContain('|');
+    expect(outline(nodes)).toEqual(expected);
+    expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
+  });
+
+  it('orders optional and custom categories by navigation.order without dividers', () => {
+    const routes = resolveAppClientContributions(
+      contributions(
+        defineSystemSettingsRoutes([
+          // As @nocobase/app-plugin-organization declares its category.
+          {
+            name: 'organization',
+            category: true,
+            submenu: true,
+            navigation: { title: 'Organization', order: 150 },
+            children: [],
+          },
+          {
+            parent: 'organization',
+            name: 'departments',
+            path: '/organization/departments',
+            authz: 'skip',
+            navigation: { title: 'Departments' },
+            componentLoader,
+          },
+          // An application or third-party plugin's custom business category.
+          {
+            name: 'crm',
+            category: true,
+            navigation: { title: 'CRM', order: 450 },
+            children: [],
+          },
+          {
+            parent: 'crm',
+            name: 'crmSettings',
+            path: '/crm',
+            authz: 'skip',
+            navigation: { title: 'CRM settings' },
+            componentLoader,
+          },
+          // A custom submenu category, named apart from the categories of the plugins a composed application adds.
+          {
+            name: 'releaseManagement',
+            category: true,
+            submenu: true,
+            navigation: { title: 'Release management', order: 650 },
+            children: [],
+          },
+          {
+            parent: 'releaseManagement',
+            name: 'releaseChannels',
+            path: '/release-channels',
+            authz: 'skip',
+            navigation: { title: 'Release channels' },
+            componentLoader,
+          },
+          {
+            parent: 'system',
+            name: 'clusterCheck',
+            path: '/cluster-check',
+            authz: 'skip',
+            navigation: { title: 'Cluster check', order: 300 },
+            componentLoader,
+          },
+          {
+            parent: 'other',
+            name: 'otherPage',
+            path: '/other-page',
+            authz: 'skip',
+            navigation: { title: 'Other page' },
+            componentLoader,
+          },
+        ]),
+      ),
+    ).routes;
+    const top = outline(menu(routes)).map(key);
+    const expected = [
+      'settingsUsers',
+      'settingsRoles',
+      'authenticationSettings',
+      'systemSettings.organization',
+      'schedules',
+      'crmSettings',
+      'systemSettings.releaseManagement',
+      'clusterCheck',
+      'otherPage',
+    ];
+    expect(top).not.toContain('|');
+    expect(top).toEqual(expected);
+  });
+
+  it('shows only allowed pages in order for a restricted viewer without dividers', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const allowed = new Set(['schedules']);
+    const denied = new Set<string>();
+    const deny = (list: readonly AppClientRegisteredRoute[]): void => {
+      for (const route of list) {
+        if (route.componentLoader && !allowed.has(route.name))
+          denied.add(routeKey(route));
+        deny(route.children ?? []);
+      }
+    };
+    deny(routes);
+    const nodes = menu(routes, denied);
+    expect(outline(nodes)).toEqual(['schedules']);
+    expect(firstSettingsMenuPage(nodes)?.path).toBe(
+      '/settings/automation/schedules',
+    );
   });
 });
