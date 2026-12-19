@@ -16,7 +16,8 @@ import { safeReturnTo } from '#lib/return-to';
 import { AuthPage } from './shared.js';
 
 export default function ChangePasswordPage(): ReactElement | null {
-  const { client, isPending, refresh, signedOut, session } = useAuthentication();
+  const { client, isPending, refresh, signedOut, session } =
+    useAuthentication();
   const state: unknown = useLocation().state;
   const { t } = useTranslation();
   const [busy, setBusy] = useState<'change' | 'signOut'>();
