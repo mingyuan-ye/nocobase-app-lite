@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { flushSync } from 'react-dom';
-import { useHref, useNavigate } from 'react-router';
+import { createPath, useHref, useLocation, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
@@ -112,6 +112,7 @@ export function AppSidebar({
 }): ReactElement {
   const { t } = useTranslation();
   const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+  const location = useLocation();
   const navigate = useNavigate();
   const drawerActions = useRef<{ close(): void; unmount(): void } | null>(null);
   const base = useHref('/').replace(/\/$/, '');
@@ -202,7 +203,10 @@ export function AppSidebar({
             flushSync(() => setOpenMobile(false));
             // Skip the exit animation: nothing of the drawer may remain in the outgoing entry's snapshot.
             flushSync(() => drawerActions.current?.unmount());
-            void navigate(to);
+            // Capturing the click bypasses Link's same-URL replacement. Keep Back on the previous page.
+            void navigate(to, {
+              replace: createPath(to) === createPath(location),
+            });
           }}
           data-sidebar='sidebar'
           data-slot='sidebar'
