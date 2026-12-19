@@ -39,6 +39,28 @@ describe('account menu sign out', () => {
     await openAccountMenu();
     expect(screen.queryByText(view.session.user.email)).not.toBeInTheDocument();
   });
+  it('leaves the signed-in page once the server confirms the sign-out, even when the next session read fails', async () => {
+    let signedOutOnServer = false;
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        beforeRequest(request) {
+          // The server is unreachable for every session read after the sign-out it confirmed.
+          if (signedOutOnServer && request.url.includes('/get-session'))
+            throw new TypeError('Failed to fetch');
+        },
+        afterResponse(request, response) {
+          if (request.url.endsWith('/sign-out') && response.ok)
+            signedOutOnServer = true;
+        },
+      },
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    expect(view.toasts()).toHaveLength(0);
+  });
   it('reports a rejected origin without pretending the session ended', async () => {
     const view = await renderAuthenticatedClient(
       <AppThemeProvider>

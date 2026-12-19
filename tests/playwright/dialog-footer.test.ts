@@ -83,6 +83,7 @@ async function checkGeometry(page: Page) {
 async function screenshot(page: Page, name: string) {
   if (process.env.DIALOG_EVIDENCE_DIR) {
     await page.screenshot({
+      animations: 'disabled',
       path: path.join(process.env.DIALOG_EVIDENCE_DIR, `${name}.png`),
     });
   }
@@ -223,4 +224,88 @@ test('DialogClose cancels without submitting the form', async ({ page }) => {
   await page.getByTestId('cancel').click();
   await expect(page.getByTestId('submit')).toHaveCount(0);
   await expect(page.getByTestId('location')).toHaveText('Instance list');
+});
+
+test.describe('phone overlay navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test('Back keeps drafts and closes one layer at a time', async ({ page }) => {
+    await page.goto(fixture + '?kind=mobile');
+    // A portal can be visible before the navigation guard commits its history
+    // entry. Check both the browser and the rendered route before pressing Back.
+    const entry = () =>
+      page.locator('main').evaluate((main) => {
+        const state = window.history.state as {
+          idx: number;
+          key?: string;
+          usr?: { nocobaseOverlayEntry?: { depth: number } };
+        };
+        return [
+          state.idx,
+          state.usr?.nocobaseOverlayEntry?.depth ?? 0,
+          main.dataset.locationKey === (state.key ?? 'default'),
+        ] as const;
+      });
+    const [index] = await entry();
+    const atEntry = (offset: number, depth: number) =>
+      expect.poll(entry).toEqual([index + offset, depth, true]);
+    await page.getByText('Preview logo').tap();
+    await expect(page.getByText('logo-mark.png')).toBeVisible();
+    await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+    await atEntry(1, 1);
+    await screenshot(page, 'preview');
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await atEntry(0, 0);
+    await page.getByText('Instance details').tap();
+    await page.getByLabel('Name', { exact: true }).fill('Staging');
+    await atEntry(1, 0);
+    await screenshot(page, 'route-drawer');
+    await page.getByText('Edit instance').tap();
+    await page.getByLabel('Description').fill('Release candidate');
+    await atEntry(2, 1);
+    await screenshot(page, 'edit');
+    await page.getByText('Save changes').tap();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await atEntry(3, 2);
+    await screenshot(page, 'confirm');
+    await page.goBack();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await atEntry(2, 1);
+    await expect(page.getByLabel('Description')).toHaveValue(
+      'Release candidate',
+    );
+    await page.goBack();
+    await expect(page.getByText('Save changes')).toHaveCount(0);
+    await atEntry(1, 0);
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+      'Staging',
+    );
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await atEntry(0, 0);
+    // One tap closes the action sheet and opens a dialog; the dialog reuses the sheet's entry.
+    await page.getByRole('button', { name: 'Actions' }).tap();
+    await expect(
+      page.getByRole('dialog', { name: 'Instance actions' }),
+    ).toBeVisible();
+    await atEntry(1, 1);
+    await page.getByText('Rename instance').tap();
+    const rename = page.getByRole('dialog', { name: 'Rename instance' });
+    await expect(rename).toBeVisible();
+    await page.getByLabel('New name').fill('Production');
+    await atEntry(1, 1);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(rename).toBeVisible();
+    await screenshot(page, 'replace-top');
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await atEntry(0, 0);
+    await page.getByRole('button', { name: 'Filters' }).tap();
+    await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+    await atEntry(1, 1);
+    await screenshot(page, 'filters');
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await atEntry(0, 0);
+  });
 });

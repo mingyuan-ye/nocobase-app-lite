@@ -1,0 +1,55 @@
+diff --git a/dist/tools/scripts/utils/build-server-dist-package.mjs b/dist/tools/scripts/utils/build-server-dist-package.mjs
+index 488617c00b450908210f094fac0205324bdf7ce8..59ebc693f160223a7a3dde1bff7cc38124f32232 100644
+--- a/dist/tools/scripts/utils/build-server-dist-package.mjs
++++ b/dist/tools/scripts/utils/build-server-dist-package.mjs
+@@ -219,7 +219,8 @@ const writeDistWorkspace = () => {
+       'allowBuilds:',
+       '  better-sqlite3: false',
+       '  oracledb: true',
+-      '  esbuild: true',
++      '  # Keep the portable launcher until retargeting. Postinstall links it to the build machine binary.',
++      '  esbuild: false',
+       '  tesseract.js: false',
+       '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
+       "  '@mongodb-js/zstd': false",
+diff --git a/dist/tools/scripts/utils/retarget-native.mjs b/dist/tools/scripts/utils/retarget-native.mjs
+index bf2f1508fbd76148c27aae954c25c7e66e216e16..401fc14ec2539b614bd05c76de5d9e5ef36090b2 100644
+--- a/dist/tools/scripts/utils/retarget-native.mjs
++++ b/dist/tools/scripts/utils/retarget-native.mjs
+@@ -116,7 +116,9 @@ const skippedBuilds = readSkippedBuilds();
+ const natives = findNativeModules(nodeModulesDir).map((native) =>
+   skippedBuilds.has(native.manifest.name) ? classifySkipped(native) : native,
+ );
+-if (natives.length === 0) {
++const esbuildDir = path.join(nodeModulesDir, 'esbuild');
++const hasEsbuild = fs.existsSync(esbuildDir);
++if (natives.length === 0 && !hasEsbuild) {
+   recordBuildTarget();
+   console.log('No native modules found. This build is portable as it stands.');
+   process.exit(0);
+@@ -402,3 +404,25 @@ if (failures > 0) {
+   );
+   process.exit(1);
+ }
++
++// esbuild's installer normally hard-links the CLI to the host binary.
++// Install the target executable only after swapping platform packages.
++// Windows uses the original Node launcher with esbuild.exe.
++if (hasEsbuild) {
++  const name = `@esbuild/${target.platform}-${target.arch}`;
++  const platformDir = path.join(nodeModulesDir, name);
++  const { version } = readJson(path.join(esbuildDir, 'package.json'));
++  if (readJson(path.join(platformDir, 'package.json')).version !== version) {
++    throw new Error(`Expected ${name}@${version} for the esbuild CLI.`);
++  }
++  if (target.platform === 'win32') {
++    fs.accessSync(path.join(platformDir, 'esbuild.exe'));
++  } else {
++    const entry = path.join(esbuildDir, 'bin/esbuild');
++    // Replace the directory entry without writing through an existing hard link.
++    const temp = `${entry}.tmp`;
++    fs.copyFileSync(path.join(platformDir, 'bin/esbuild'), temp, fs.constants.COPYFILE_EXCL);
++    fs.chmodSync(temp, 0o755);
++    fs.renameSync(temp, entry);
++  }
++}

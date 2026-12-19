@@ -271,7 +271,7 @@ it('opens the settings navigation from the Settings entry and leads back', async
   expect(
     within(screen.getByRole('navigation', { name: '设置导航' })).getByRole(
       'link',
-      { name: '用户管理' },
+      { name: '用户' },
     ),
   ).toHaveAttribute('href', '/settings/users');
   fireEvent.click(screen.getByRole('link', { name: '返回' }));
@@ -779,7 +779,7 @@ describe('configured shell', () => {
     expect(link('Agents')).toBeNull();
 
     // Search stays above the scrolling menu, after the way back, and opens matching submenus while active.
-    const search = screen.getByRole('searchbox', { name: 'Find a setting' });
+    const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
     expect(
@@ -1138,14 +1138,14 @@ describe('configured shell', () => {
     expect(screen.getByText('v9.0.0')).toBeVisible();
   });
 
-  it('hides the footer or shows the application’s own text', async () => {
+  it('hides the footer when disabled', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       layout: { sidebarFooter: false },
     });
     expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
   });
 
-  it('shows the application’s own footer text without the NocoBase link', async () => {
+  it('keeps the application name and version for a Community footer', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       layout: {
         sidebarFooter: {
@@ -1158,21 +1158,33 @@ describe('configured shell', () => {
     const footer = document.querySelector<HTMLElement>(
       '[data-slot=sidebar-footer]',
     )!;
-    expect(
-      within(footer).getByRole('link', { name: 'Acme Cloud' }),
-    ).toHaveAttribute('href', 'https://acme.example');
-    expect(footer).toHaveTextContent('Internal platform');
-    expect(within(footer).queryByRole('link', { name: 'NocoBase' })).toBeNull();
+    expect(footer).toHaveAttribute('data-footer', 'default');
+    expect(footer).not.toHaveTextContent('Acme Cloud');
+    expect(within(footer).getByText('v9.0.0')).toBeVisible();
   });
 
-  it('brands the sidebar with the configured logo and title, without the NocoBase watermark', async () => {
+  it('brands the sidebar with the configured logo and title, and draws its own watermark', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
-      app: { title: 'Acme', logo: 'https://cdn.example/acme.svg' },
+      app: {
+        title: 'Acme',
+        logo: 'https://cdn.example/acme.svg',
+        watermark: '/api/config/appearance/assets/w.png',
+      },
     });
+    // An uploaded image is served below the mount path, decorative and out of the way of the page.
+    const watermark = document.querySelector('main img[data-watermark]')!;
+    expect(watermark).toHaveAttribute(
+      'src',
+      '/main/api/config/appearance/assets/w.png',
+    );
+    expect(watermark).toHaveAttribute('aria-hidden', 'true');
+    expect(watermark).toHaveClass('pointer-events-none', 'object-contain');
+    // One that does not load is left out rather than drawn broken.
+    fireEvent.error(watermark);
+    expect(document.querySelector('main [data-watermark]')).toBeNull();
     const home = screen.getByRole('link', { name: 'Acme home' });
     const logo = within(home).getByRole('img', { name: 'Acme' });
     expect(logo).toHaveAttribute('src', 'https://cdn.example/acme.svg');
-    expect(document.querySelector('main svg[aria-hidden=true]')).toBeNull();
     // A logo that fails to load gives way to the title.
     fireEvent.error(logo);
     expect(within(home).queryByRole('img')).toBeNull();
@@ -1187,6 +1199,15 @@ describe('configured shell', () => {
         .getAllByRole('img', { name: 'NocoBase' })
         .map((image) => image.getAttribute('src')),
     ).toEqual(['/main/assets/logo.png', '/main/assets/logo-dark.png']);
-    expect(document.querySelector('main svg[aria-hidden=true]')).not.toBeNull();
+    expect(
+      document.querySelector('main svg[data-watermark=builtin]'),
+    ).not.toBeNull();
+  });
+
+  it('draws no watermark when it is left empty', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      app: { watermark: '' },
+    });
+    expect(document.querySelector('main [data-watermark]')).toBeNull();
   });
 });

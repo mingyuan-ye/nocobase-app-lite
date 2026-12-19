@@ -40,6 +40,8 @@ A `.node` binary must match the target platform, architecture, and C library; ad
 
 ## Runtime modules
 
+The `@nocobase/app-cli` patch keeps esbuild's portable launcher during the deployment install. Its normal postinstall can hard-link the CLI to the build machine's binary. For explicit Linux and macOS targets, retargeting installs the matching executable before packing. When upgrading the CLI, run `pnpm test tests/project/esbuild-retarget.test.ts` and verify both `./dist/node_modules/esbuild/bin/esbuild --version` and `require('esbuild').transformSync` from an extracted archive on the target platform. The JavaScript API alone can pass with a broken CLI.
+
 The client build writes `dist/client/runtime-modules/` (shims of the shared modules, the theme and declarations), and `server/app.ts` registers `RuntimeModulesProvider`, which compiles front-end code plugins hold as data, such as approval node pages, against that build with esbuild and Tailwind. Keep both: without them such a plugin reports that the application was built without runtime modules. The compiler's native packages (`esbuild`, `@tailwindcss/oxide`) are retargeted like any other, and its cache lives in the system temporary directory, so a deployment needs no extra writable directory.
 
 ## Compiled migration and seed manifests
