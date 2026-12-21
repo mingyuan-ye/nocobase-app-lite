@@ -319,6 +319,58 @@ describe('application config', () => {
     }
   });
 
+  it.each([false, true])(
+    'resolves audit retention and enforces deployment locks (locked: %s)',
+    async (locked) => {
+      const file = path.join(configRoot, 'audit.yml');
+      const key = 'audit.retentionDays';
+      await writeFile(
+        file,
+        'audit:\n  retentionDays: 45\n' +
+          (locked ? 'config:\n  locked: [audit.retentionDays]\n' : ''),
+      );
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath: file,
+        env: locked ? { AUDIT_RETENTION_DAYS: '90' } : {},
+      });
+      const { config } = runtime;
+      try {
+        let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+        await config.attachStore({
+          ...emptyStore,
+          read: async () => snapshot,
+          write: async (changes) => {
+            snapshot = {
+              revision: '1',
+              entries: applyConfigStoreChanges(snapshot.entries, changes),
+            };
+            return snapshot;
+          },
+        });
+        expect(config.get(key)).toBe(locked ? 90 : 45);
+        const update = config.update([{ op: 'set', path: key, value: 60 }], {
+          expectedRevision: '0',
+        });
+        if (locked) {
+          await expect(update).rejects.toMatchObject({
+            details: [{ reason: 'locked' }],
+          });
+          expect(snapshot.entries).toEqual({});
+        } else {
+          await expect(update).resolves.toMatchObject({
+            applied: [key],
+            pendingRestart: [],
+          });
+          expect(config.get(key)).toBe(60);
+          expect(snapshot.entries[key]).toBe(60);
+        }
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
+
   it('applies only the selected scalar settings live and validates the next restart', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -389,6 +441,10 @@ describe('application config', () => {
         'logging.file.name',
         'app.publicOrigin',
         'audit.enabled',
+        'audit.autoDetect',
+        'audit.captureBody',
+        'audit.redact.fields',
+        'audit.transports.local.driver',
         'jobs.backends.memory.adapter',
       ])
         expect(config.canWriteToStore(path)).toBe(false);
@@ -766,14 +822,19 @@ describe('application config', () => {
       rootDir: templateRootDir,
       configPath,
     });
-    expect(defaults.config.get('scheduler')).toEqual({});
+    expect(defaults.config.get('scheduler')).toEqual({
+      retentionDays: 90,
+      maxOccurrencesPerSchedule: 1000,
+      autoPrune: true,
+    });
 
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
       configPath,
-      env: { SCHEDULER_JOBS: 'redis' },
+      env: { SCHEDULER_JOBS: 'redis', SCHEDULER_RETENTION_DAYS: '42' },
     });
 
+    expect(runtime.config.get('scheduler.retentionDays')).toBe(42);
     expect(runtime.config.get('scheduler.jobs')).toBe('redis');
   });
 
