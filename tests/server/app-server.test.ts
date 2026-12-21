@@ -332,6 +332,8 @@ describe('app server', () => {
     const scope = await createEmbeddedTestScope({
       id: 'app-template-default',
       basePath: '/embedded-app-template-default',
+      // This provider-only runtime omits Authentication, which creates the user table our migrations extend.
+      env: { DB_MIGRATIONS_AUTO_RUN: 'false' },
     });
     const resolvedRuntime = await resolveAppRuntime(
       runtimeWithoutPlugins({
