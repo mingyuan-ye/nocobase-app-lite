@@ -29,7 +29,10 @@ i18n:
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
 # from the archive's last write. This path writes files such as logs/audit.2026-11-26.000000.jsonl.
 # Remove the comment markers to enable this example.
+# Set AUDIT_RETENTION_DAYS or use retentionDays below (integer, 7 to 3650).
+# File destinations inherit this at startup unless options.retentionDays overrides it.
 # audit:
+#   retentionDays: 180
 #   enabled: true
 #   autoDetect: false
 #   transports:
@@ -38,7 +41,6 @@ i18n:
 #       options:
 #         path: logs/audit.jsonl
 #         maxFileSizeMB: 50
-#         retentionDays: 180
 
 # Realtime defaults to inMemory when broker is omitted. An explicit broker requires adapter.
 # For local-only selection: realtime: { broker: { adapter: inMemory } }.
@@ -280,8 +282,13 @@ snowflake:
 #       # namespace: my-app # defaults to the application name; set it when deployments share one Redis
 
 # The jobs configuration the Scheduler plugin's schedules run on, by name. Left out, they follow jobs.default.
+# History limits can also be changed in Schedules > Configuration.
+# Changes to jobs and autoPrune require a restart.
 # scheduler:
 #   jobs: redis
+#   retentionDays: 90
+#   maxOccurrencesPerSchedule: 1000
+#   autoPrune: true
 
 # File logging is independent of terminal formatting.
 logging:

@@ -6,6 +6,12 @@ import {
   usePageBreadcrumb,
   type ClientApplication,
   createAppClientConfig,
+  divider,
+  group,
+  item,
+  remaining,
+  resolveSettingsMenu,
+  submenu,
 } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { I18nProvider } from '@nocobase/i18n/client';
@@ -28,14 +34,6 @@ import {
   AppSidebarProvider,
 } from '../../client/layouts/components/app-sidebar.js';
 import { SettingsNavigation } from '../../client/layouts/components/settings-navigation.js';
-import {
-  divider,
-  group,
-  item,
-  remaining,
-  resolveSettingsMenu,
-  submenu,
-} from '../../client/config/settings-menu.js';
 import { buildSettingsNavigation } from '../../client/routing/route-navigation.js';
 import { inApplication } from '../../client/routing/settings-shell.js';
 import {

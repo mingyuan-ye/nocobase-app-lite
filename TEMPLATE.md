@@ -2,18 +2,20 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.10`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.11`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
 
-已移除 `agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config`。`notification-web-push` 从预装改为官方默认启用，精简模板仍不启用。预装的 `knowledge`、`template-print`、`table-views` 也已移除。官方已不再预装 `verification`。接入真实业务流程时再添加流程管理页面。
+已移除 `department`、`agents`、`mail`、`notification`、`notification-in-app`、`notification-providers`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config`。`notification-web-push` 从预装改为官方默认启用，精简模板仍不启用。预装的 `approvals`、`knowledge`、`template-print`、`table-views` 也已移除。官方已不再预装 `verification`。接入真实业务流程时再添加流程管理页面。
 
 新项目默认使用简体中文和浅色主题。访客自助注册默认关闭，管理员可在“用户”中创建账号，或配置邮件发送后发出邀请。数据库默认使用 PostgreSQL，运行 `pnpm nocobase config init --dialect postgres` 后，在 `config.yml` 中填写实际连接。若本地项目使用 SQLite，初始化时改用 `--dialect sqlite`，示例配置也保留了 SQLite 注释。
 
 用户管理沿用编辑抽屉内的重置密码操作。访问用户页需要 `settings.users` 页面权限，查看用户和重置密码分别需要 `users.view` 和 `users.resetPassword`，并受各自数据范围限制。旧版 `reset-password` 授权由官方迁移转换。升级已有应用前先停写并备份数据库和对应版本，核对迁移计划与校验和，升级后复核角色和授权。如需回退，代码和数据库须一起恢复。
 
 从官方模板 `3.0.0-beta.9` 升级到 `3.0.0-beta.10` 时，先在备份副本上分别运行 `pnpm nocobase db apply --dry-run` 和 `pnpm nocobase db repair --dry-run`。后者可能列出 `202608220003_authentication_create_default_admin_user`，因为官方为初始管理员增加了密码长度和生产环境示例密码检查。默认配置下已执行的种子会跳过，已有账号密码不变。若项目严格校验，先核实每条差异并取得授权，再按 [数据库升级指引](.agents/skills/nocobase-app-upgrade/references/database-upgrades.md) 处理。新生产库首次启动前须配置独立的管理员密码。
+
+从 `3.0.0-beta.10` 升级到 `3.0.0-beta.11` 时，先停写并备份数据库和对应代码。用上述两条预检命令核对调度插件的三条迁移（任务定义和执行记录、运行次数、重试次数）。调度任务随应用启动自动同步，已移除 `scheduler sync` 命令。运行历史默认每天清理，保留 90 天，每个任务默认保留最近 1000 条，保留期内失败和中断的记录不受条数限制。已有项目若需保留更久，请在首次启动前核对 `scheduler.retentionDays`、`scheduler.maxOccurrencesPerSchedule` 或关闭 `scheduler.autoPrune`。回退时应同时恢复数据库和对应代码。
 
 ## 项目首页
 
@@ -22,6 +24,8 @@
 ## 设置菜单
 
 系统设置和个人设置默认平铺当前用户有权访问的页面。桌面端打开首个有权访问的页面，手机端先显示页面目录，系统设置支持搜索。要调整顺序、分组或子菜单，请编辑 [设置菜单配置](client/config/settings-menu.ts)。已有项目的 `client.layout.settingsMenuStyle` 不再控制菜单外观，可从 `config.yml` 移除。
+
+主侧栏和独立模块侧栏在 [应用菜单配置](client/config/app-menu.ts) 中调整，页头按钮和账号菜单在 [页头菜单配置](client/config/header-menu.ts) 中调整。默认沿用已注册页面和已有权限。菜单组合函数从 `@nocobase/app-client` 导入。
 
 ## 应用版本与生产更新
 
@@ -44,6 +48,8 @@ pnpm nocobase skills sync
 
 | 插件                                             | 用途                                                                      |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `department`                                     | 部门树、成员和职务管理，适用于按部门选择成员或限定数据范围的项目          |
+| `approvals`                                      | 审批表单设计、版本化审批流程和审批中心，适用于有独立审批业务的项目        |
 | `file`                                           | 上传图片和文件                                                            |
 | `agents`、`knowledge`                            | 应用内 AI 和知识库，按插件说明先启用 `file` 等依赖                        |
 | `notification`、`notification-in-app`            | 通知和站内收件箱                                                          |
@@ -81,7 +87,8 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
-- 待发布的 `v1.10.0` 同步官方模板 `3.0.0-beta.10`，更新手机端弹层返回、设置目录、个人偏好和水印配置。官方 24 个插件均仅升级版本，无新增或移除。精简模板保留八个插件、原有页面、团队默认设置和账号安全行为。
+- 待发布的 `v1.11.0` 同步官方模板 `3.0.0-beta.11`，更新侧栏、页头和账号菜单配置、审计日志保留设置与定时任务管理。官方新增的 `department` 和预装的 `approvals` 均未加入。保留八个插件、原有页面、四项默认设置和账号安全行为。
+- `v1.10.0` 同步官方模板 `3.0.0-beta.10`，更新手机端弹层返回、设置目录、个人偏好和水印配置。官方 24 个插件均仅升级版本，无新增或移除。精简模板保留八个插件、原有页面、团队默认设置和账号安全行为。
 - `v1.9.0` 同步官方模板 `3.0.0-beta.9`，更新设置菜单、站点图标和打包依赖。官方未新增插件，保留八个插件、原有页面、团队默认设置和账号安全行为。
 - `v1.8.0` 同步官方模板 `3.0.0-beta.6`，支持插件扩展账户菜单、即时应用默认语言和自定义 CLI 登录标识。系统设置入口与首页菜单行对齐，保留应用名称与版本页脚。插件和页面清单不变。
 - `v1.7.0` 同步官方模板 `3.0.0-beta.4`，保留八个插件、页面与团队默认设置，适配新版用户授权和个人偏好，继续保留重置密码和首次登录改密。

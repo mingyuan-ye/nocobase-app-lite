@@ -22,9 +22,10 @@ import {
   remaining,
   resolveSettingsMenu,
   submenu,
-  systemSettingsMenu,
   type SettingsMenuNode,
-} from '../../client/config/settings-menu.js';
+} from '@nocobase/app-client';
+import { systemSettingsMenu } from '../../client/config/settings-menu.js';
+import { permissionPageCatalog } from '../../client/pages/settings/permission-catalog.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -502,6 +503,27 @@ describe('The default System settings menu', () => {
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
   });
 
+  it('lists System settings in the role editor in this menu’s order', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const leaves = (
+      nodes: readonly SettingsMenuNode[],
+    ): AppClientRegisteredRoute[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.moduleRoute ?? node.item.route]
+          : node.kind === 'divider'
+            ? []
+            : leaves(node.children),
+      );
+    const entries = permissionPageCatalog(routes).settingsMenu ?? [];
+    expect(entries.map(({ route }) => route.id)).toEqual(
+      leaves(menu(routes)).map((route) => route.id),
+    );
+    expect(
+      entries.find(({ route }) => route.name === 'settingsUsers')?.parents,
+    ).toBeUndefined();
+  });
+
   it('orders optional and custom categories by navigation.order without dividers', () => {
     const routes = resolveAppClientContributions(
       contributions(
@@ -605,5 +627,64 @@ describe('The default System settings menu', () => {
     expect(firstSettingsMenuPage(nodes)?.path).toBe(
       '/settings/automation/schedules',
     );
+  });
+
+  it('omits navigation.visibility: optional settings pages from defaults, categories and remaining(), and includes them when explicitly placed', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'system',
+          name: 'advancedDiagnostics',
+          path: '/diagnostics',
+          authz: 'skip',
+          navigation: {
+            title: 'Diagnostics',
+            order: 10,
+            visibility: 'optional',
+          },
+          componentLoader,
+        },
+        {
+          parent: 'system',
+          name: 'systemOverview',
+          path: '/system-overview',
+          authz: 'skip',
+          navigation: { title: 'System overview', order: 20 },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const defaults = buildDefaultSettingsMenu(categories);
+    const flatNames = (nodes: readonly SettingsMenuNode[]): string[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.route.name]
+          : node.kind === 'divider'
+            ? []
+            : flatNames(node.children),
+      );
+
+    expect(flatNames(defaults)).not.toContain('advancedDiagnostics');
+    expect(flatNames(defaults)).toContain('systemOverview');
+    expect(firstSettingsMenuPage(defaults)?.name).not.toBe(
+      'advancedDiagnostics',
+    );
+
+    const byCategory = resolveSettingsMenu(categories, [item('system')]);
+    expect(flatNames(byCategory)).toEqual(['systemOverview']);
+
+    const withRemaining = resolveSettingsMenu(categories, [
+      item('systemOverview'),
+      remaining(),
+    ]);
+    expect(flatNames(withRemaining)).not.toContain('advancedDiagnostics');
+
+    const explicit = resolveSettingsMenu(categories, [
+      item('advancedDiagnostics'),
+      remaining(),
+    ]);
+    expect(flatNames(explicit)[0]).toBe('advancedDiagnostics');
+    expect(firstSettingsMenuPage(explicit)?.path).toBe('/settings/diagnostics');
   });
 });
