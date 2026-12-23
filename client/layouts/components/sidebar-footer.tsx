@@ -1,5 +1,6 @@
 import { useClientApplication } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ShieldCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { useShellConfig } from '#lib/shell-config';
@@ -15,11 +16,38 @@ export function AppSidebarFooter(): ReactElement | null {
   const { t } = useTranslation();
   const { isMobile, state } = useSidebar();
   const { sidebarFooter } = useShellConfig();
-  if (sidebarFooter === false || (state === 'collapsed' && !isMobile))
-    return null;
+  if (sidebarFooter === false) return null;
 
   const custom = typeof sidebarFooter === 'object' ? sidebarFooter : undefined;
   const compact = sidebarFooter === 'compact';
+
+  const brand = t('shell.brandPartnership').replace(/<\/?brand>/g, '');
+  const slogan = t('shell.buildReliableSystems');
+  const label = `${brand} · ${slogan}`;
+  const brandUrl = 'https://www.nocobase.com/';
+  if (state === 'collapsed' && !isMobile) {
+    if (custom) return null;
+    return (
+      <SidebarFooter className='items-center border-t border-sidebar-border'>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <a
+                href={brandUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                aria-label={label}
+                className='rounded-md p-1.5 hover:bg-sidebar-accent'
+              >
+                <ShieldCheck className='size-4' />
+              </a>
+            }
+          />
+          <TooltipContent side='right'>{label}</TooltipContent>
+        </Tooltip>
+      </SidebarFooter>
+    );
+  }
 
   const title = custom?.title ?? config.get<string>('app.title');
   const version = config.public.get('app.version')?.trim();
@@ -41,6 +69,17 @@ export function AppSidebarFooter(): ReactElement | null {
       data-footer={compact ? 'compact' : 'default'}
       className='shrink-0 border-t border-sidebar-border px-4 text-xs'
     >
+      {!custom && (
+        <a
+          href={brandUrl}
+          target='_blank'
+          rel='noopener noreferrer'
+          className='flex flex-col gap-1 hover:underline'
+        >
+          <span className='font-medium'>{brand}</span>
+          <span className='text-muted-foreground'>{slogan}</span>
+        </a>
+      )}
       {custom ? (
         <>
           {name}

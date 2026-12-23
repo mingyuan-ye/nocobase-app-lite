@@ -742,6 +742,16 @@ describe('application config', () => {
       'postgres',
     );
     expect(runtime.config.get('i18n.defaultLocale')).toBe('zh-CN');
+    expect(runtime.config.get('auth.authenticators')).toMatchObject({
+      username: { type: 'username', enabled: true, displayUsername: false },
+      device: {
+        type: 'device-authorization',
+        enabled: true,
+        clientIds: ['nocobase-cli'],
+      },
+      bearer: { type: 'bearer', enabled: true },
+    });
+    expect(runtime.config.get('auth.authenticators.api-key')).toBeUndefined();
     expect(runtime.config.get('auth.emailAndPassword.disableSignUp')).toBe(
       true,
     );

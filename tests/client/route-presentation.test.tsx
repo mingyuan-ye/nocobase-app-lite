@@ -19,9 +19,11 @@ import {
   createMemoryRouter,
   Link,
   Outlet,
+  Route,
   RouterProvider,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -590,5 +592,91 @@ describe('route overlay host', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Secret record' }),
     ).toBeVisible();
+  });
+});
+
+function centerRoutes(): readonly AppClientRegisteredRoute[] {
+  return [
+    page(
+      'center',
+      '/center',
+      async () => ({
+        default: () => (
+          <>
+            <h1>Center</h1>
+            <Outlet />
+          </>
+        ),
+      }),
+      {
+        defaultChild: { routeId: 'test:pending', path: '/center/pending' },
+        children: [
+          page('pending', '/center/pending', async () => ({
+            default: () => <h1>Pending</h1>,
+          })),
+          page('mine', '/center/mine', async () => ({
+            default: () => <h1>Mine</h1>,
+          })),
+        ],
+      },
+    ),
+  ];
+}
+
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => void navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+describe('route tree addresses', () => {
+  it('opens the declared default child in place of the parent address, so Back skips it', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(
+      <>
+        <Routes>
+          <Route path='/' element={<Link to='/center'>Open center</Link>} />
+          {renderRouteTree(centerRoutes())}
+        </Routes>
+        <Location />
+        <Back />
+      </>,
+      { ...options, route: '/' },
+    );
+    await user.click(await screen.findByRole('link', { name: 'Open center' }));
+    // The headings nest: the center's layout above the list.
+    expect(
+      await screen.findByRole('heading', { name: 'Pending' }, LOAD),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Center' })).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/center\/pending$/,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open center' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+  });
+
+  it('keeps a child address without redirecting it', async () => {
+    await renderWithApp(
+      <>
+        <Routes>{renderRouteTree(centerRoutes())}</Routes>
+        <Location />
+      </>,
+      { ...options, route: '/center/mine' },
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Mine' }, LOAD),
+    ).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/center\/mine$/,
+    );
+    expect(screen.queryByRole('heading', { name: 'Pending' })).toBeNull();
   });
 });
