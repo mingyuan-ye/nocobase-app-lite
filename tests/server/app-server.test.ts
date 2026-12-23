@@ -10,6 +10,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -37,6 +38,10 @@ import {
   SessionProvider,
   sessionHttpMiddleware,
 } from '@nocobase/app-server/session';
+import {
+  runAppMigrations,
+  type AppDatabaseConfig,
+} from '@nocobase/app-server/database';
 import { createAppPaths } from '@nocobase/app-server/config';
 import {
   type AppIdentityConfig,
@@ -257,6 +262,7 @@ describe('app server', () => {
 
       await createEmbeddedServer(
         await createEmbeddedTestScope({
+          reuseSchema: true,
           id: 'provider-lifecycle-app',
           basePath: '/provider-lifecycle-app',
         }),
@@ -281,6 +287,7 @@ describe('app server', () => {
   it('creates embedded apps from a scope', async () => {
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope({
+        reuseSchema: true,
         id: 'app-template-default',
         basePath: '/embedded-app-template-default',
       }),
@@ -484,6 +491,7 @@ describe('app server', () => {
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope(
         {
+          reuseSchema: true,
           id: 'app-template-default',
           basePath: '/embedded-app-template-default',
         },
@@ -514,6 +522,7 @@ describe('app server', () => {
 
     const app = await createEmbeddedServer(
       await createEmbeddedTestScope({
+        reuseSchema: true,
         id: 'app-template-default',
         basePath: '/app-template-default',
         clientDir: root,
@@ -596,6 +605,9 @@ describe('app server', () => {
       }),
     );
 
+    const database = app.container.resolve(databaseManagerToken);
+    const client = await database.connection('main').client<Knex>();
+    expect(await client.schema.hasTable('mutation_receipts')).toBe(true);
     const page = await requestApp(app, 'http://localhost/');
     const html = await page.text();
     // Read from the application root's config.yml, not from process.env.
@@ -1343,7 +1355,10 @@ async function writeEmbeddedRootConfig(
 }
 
 async function createEmbeddedTestScope(
-  options: Omit<AppScope, 'registerDisposer'>,
+  {
+    reuseSchema,
+    ...options
+  }: Omit<AppScope, 'registerDisposer'> & { reuseSchema?: boolean },
   registeredDisposers: RegisteredTestDisposer[] = [],
 ): Promise<AppScope> {
   const lifecycle = createAppDisposerRegistry();
@@ -1363,7 +1378,12 @@ async function createEmbeddedTestScope(
       ...options.env,
       APP_CONFIG_FILE: options.rootDir
         ? undefined
-        : await writeRuntimeTestConfig(databaseDir, options.env),
+        : await writeRuntimeTestConfig(
+            databaseDir,
+            options.env,
+            {},
+            reuseSchema,
+          ),
     },
     paths:
       options.paths ??
@@ -1398,7 +1418,12 @@ async function createIsolatedStandaloneServer(
     env: {
       DB_MIGRATIONS_AUTO_RUN: 'true',
       ...options.env,
-      APP_CONFIG_FILE: await writeRuntimeTestConfig(databaseDir, options.env),
+      APP_CONFIG_FILE: await writeRuntimeTestConfig(
+        databaseDir,
+        options.env,
+        {},
+        !options.env && !options.config,
+      ),
     },
     paths: {
       rootDir: sourceRoot,
@@ -1424,6 +1449,16 @@ function createInstalledStandaloneServer(
 }
 
 function createEmbeddedPluginFixture(rootDir: string): void {
+  // The embedded app also starts the receipt cleanup job. Give its isolated
+  // database the application migrations that create the table it reads.
+  const main = path.join(rootDir, 'dist', 'database', 'main');
+  mkdirSync(main, { recursive: true });
+  symlinkSync(
+    path.resolve(import.meta.dirname, '../../database/main/migrations'),
+    path.join(main, 'migrations'),
+    'junction',
+  );
+
   // Derived from the composition root rather than written out again. The embedded server resolves every plugin
   // `server/plugins.ts` declares, and a temporary root resolves nothing it is not given, so a separate list has to
   // be updated whenever a plugin is registered — and a copy of a list is a copy that goes stale.
@@ -1545,6 +1580,7 @@ async function writeRuntimeTestConfig(
   directory: string,
   env: Readonly<Record<string, string | undefined>> = {},
   extra: Record<string, unknown> = {},
+  reuseSchema = false,
 ): Promise<string> {
   const config = await createTestAppConfig({
     connections: ['main'],
@@ -1581,7 +1617,54 @@ async function writeRuntimeTestConfig(
     },
   });
   testConfigs.push(config);
+  if (reuseSchema) await prepareDefaultSchema(config);
   return config.path;
+}
+
+// Routing and WebSocket cases start separate servers with identical migrations.
+// Snapshot only a closed, migrated file, before seeds, jobs or requests run.
+// Server-backed databases and custom installation cases keep normal startup.
+let defaultSchema: Buffer | undefined;
+async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
+  const connection = config.testDatabases.connectionConfig();
+  if (!('filename' in connection) || typeof connection.filename !== 'string')
+    return;
+  if (defaultSchema) {
+    writeFileSync(connection.filename, defaultSchema, { flag: 'wx' });
+    return;
+  }
+  const scope = createStandaloneRuntimeScope({
+    rootDir: path.resolve(import.meta.dirname, '../..'),
+    configPath: config.path,
+  });
+  try {
+    const app = createApp(await resolveAppRuntime(appRuntime, scope));
+    try {
+      app.registerProviders();
+      const database = app.config.get<AppDatabaseConfig>('database')!;
+      const main = database.connections.main;
+      if (
+        !main ||
+        !('filename' in main) ||
+        main.filename !== connection.filename ||
+        ('database' in main && main.database !== connection.filename)
+      )
+        throw new Error('Expected the isolated test database.');
+      await runAppMigrations(database, {
+        connection: 'main',
+        paths: app.paths,
+        contributions: app.databaseTaskContributions,
+        runtimeConfig: app.config,
+        container: app.container,
+        database: () => app.container.resolve(databaseManagerToken),
+      });
+    } finally {
+      await app.shutdown();
+    }
+  } finally {
+    await scope.destroy();
+  }
+  defaultSchema = readFileSync(connection.filename);
 }
 
 function readRuntimeConfig(html: string): {

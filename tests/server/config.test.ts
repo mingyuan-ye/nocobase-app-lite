@@ -11,7 +11,10 @@ import {
   variantOf,
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
-import { type AppDatabaseConfig } from '@nocobase/app-server/database';
+import {
+  createAppDatabaseManager,
+  type AppDatabaseConfig,
+} from '@nocobase/app-server/database';
 import {
   applyConfigStoreChanges,
   type ConfigStoreSnapshot,
@@ -25,7 +28,15 @@ import {
   type AppQueueConfig,
   type AppSessionConfigInput,
 } from '@nocobase/app-server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Knex } from 'knex';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest';
 
 import {
   allowsCustomSidebarFooter,
@@ -56,6 +67,77 @@ describe('application config', () => {
   });
   afterAll(async () => {
     await rm(configRoot, { recursive: true, force: true });
+  });
+
+  async function mainConnection(
+    env: Record<string, string>,
+    file = configPath,
+  ) {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: file,
+      env,
+    });
+    onTestFinished(() => runtime.scope.destroy());
+    const config = runtime.config.get<AppDatabaseConfig>('database')!;
+    const manager = createAppDatabaseManager(config, runtime.paths)!;
+    onTestFinished(() => manager.destroy());
+    const connection = manager.connection();
+    const knex = await connection.client<Knex>();
+    return {
+      dialect: connection.dialect,
+      main: config.connections.main,
+      settings: knex.client.connectionSettings,
+    };
+  }
+
+  it('keeps the original PostgreSQL target when database and username are omitted', async () => {
+    expect(await mainConnection({})).toMatchObject({
+      dialect: 'postgres',
+      settings: { database: 'nocobase-app-lite', user: 'nocobase-app-lite' },
+    });
+  });
+
+  it('respects explicit PostgreSQL connection settings', async () => {
+    const env = { DB_DATABASE: 'custom_db', DB_USERNAME: 'custom_user' };
+    expect(await mainConnection(env)).toMatchObject({
+      dialect: 'postgres',
+      settings: { database: 'custom_db', user: 'custom_user' },
+    });
+  });
+
+  it('uses the isolated SQLite file selected by the environment', async () => {
+    const filename = path.join(configRoot, 'isolated.sqlite');
+    const env = { DB_DIALECT: 'sqlite', DB_FILENAME: filename };
+    const target = await mainConnection(env);
+    expect(target.main).not.toHaveProperty('database');
+    expect(target).toMatchObject({
+      main: { dialect: 'sqlite', filename },
+      settings: { filename },
+    });
+  });
+
+  it('defaults SQLite to the application storage directory', async () => {
+    const env = { DB_DIALECT: 'sqlite', APP_STORAGE_DIR: configRoot };
+    expect(await mainConnection(env)).toMatchObject({
+      dialect: 'sqlite',
+      settings: { filename: path.join(configRoot, 'database.sqlite') },
+    });
+  });
+
+  it('uses the SQLite filename from the deployment file without environment overrides', async () => {
+    const filename = path.join(configRoot, 'local.sqlite');
+    const file = path.join(configRoot, 'sqlite.yml');
+    await writeFile(
+      file,
+      JSON.stringify({
+        database: { connections: { main: { dialect: 'sqlite', filename } } },
+      }),
+    );
+    expect(await mainConnection({}, file)).toMatchObject({
+      dialect: 'sqlite',
+      settings: { filename },
+    });
   });
 
   it('merges the Redis YAML example with the real template defaults', async () => {
@@ -742,6 +824,16 @@ describe('application config', () => {
       'postgres',
     );
     expect(runtime.config.get('i18n.defaultLocale')).toBe('zh-CN');
+    expect(runtime.config.get('auth.authenticators')).toMatchObject({
+      username: { type: 'username', enabled: true, displayUsername: false },
+      device: {
+        type: 'device-authorization',
+        enabled: true,
+        clientIds: ['nocobase-cli'],
+      },
+      bearer: { type: 'bearer', enabled: true },
+    });
+    expect(runtime.config.get('auth.authenticators.api-key')).toBeUndefined();
     expect(runtime.config.get('auth.emailAndPassword.disableSignUp')).toBe(
       true,
     );

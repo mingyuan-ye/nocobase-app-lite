@@ -32,65 +32,65 @@ trustLockfile: true
 strictDepBuilds: false
 
 patchedDependencies:
-  '@nocobase/app-cli@3.0.0-beta.2': patches/@nocobase__app-cli@3.0.0-beta.2.patch
-  '@nocobase/app-plugin-authentication@3.0.0-beta.2': patches/@nocobase__app-plugin-authentication@3.0.0-beta.2.patch
-  '@nocobase/app-plugin-authorization@3.0.0-beta.2': patches/@nocobase__app-plugin-authorization@3.0.0-beta.2.patch
-  '@nocobase/app-plugin-users@3.0.0-beta.2': patches/@nocobase__app-plugin-users@3.0.0-beta.2.patch
+  '@nocobase/app-cli@3.0.0-beta.3': patches/@nocobase__app-cli@3.0.0-beta.3.patch
+  '@nocobase/app-plugin-authentication@3.0.0-beta.3': patches/@nocobase__app-plugin-authentication@3.0.0-beta.3.patch
+  '@nocobase/app-plugin-authorization@3.0.0-beta.3': patches/@nocobase__app-plugin-authorization@3.0.0-beta.3.patch
+  '@nocobase/app-plugin-users@3.0.0-beta.3': patches/@nocobase__app-plugin-users@3.0.0-beta.3.patch
 
 minimumReleaseAgeExclude:
-  - '@nocobase/app-cli@3.0.0-beta.2'
-  - '@nocobase/app-cli-client@3.0.0-beta.1'
-  - '@nocobase/app-client@4.0.0-beta.26'
-  - '@nocobase/app-plugin-authentication@3.0.0-beta.2'
-  - '@nocobase/app-plugin-authorization@3.0.0-beta.2'
-  - '@nocobase/app-plugin-authz-default-access@3.0.0-beta.1'
-  - '@nocobase/app-plugin-concurrency@3.0.0-beta.1'
+  - '@nocobase/app-cli@3.0.0-beta.3'
+  - '@nocobase/app-cli-client@3.0.0-beta.2'
+  - '@nocobase/app-client@4.0.0-beta.27'
+  - '@nocobase/app-plugin-authentication@3.0.0-beta.3'
+  - '@nocobase/app-plugin-authorization@3.0.0-beta.3'
+  - '@nocobase/app-plugin-authz-default-access@3.0.0-beta.2'
+  - '@nocobase/app-plugin-concurrency@3.0.0-beta.2'
   - '@nocobase/app-plugin-i18n@3.0.0-beta.1'
-  - '@nocobase/app-plugin-message-broker@3.0.0-beta.1'
-  - '@nocobase/app-plugin-scheduler@3.0.0-beta.2'
-  - '@nocobase/app-plugin-users@3.0.0-beta.2'
-  - '@nocobase/app-server@5.0.0-beta.25'
-  - '@nocobase/app-skills@3.0.0-beta.2'
+  - '@nocobase/app-plugin-message-broker@3.0.0-beta.2'
+  - '@nocobase/app-plugin-scheduler@3.0.0-beta.3'
+  - '@nocobase/app-plugin-users@3.0.0-beta.3'
+  - '@nocobase/app-server@5.0.0-beta.26'
+  - '@nocobase/app-skills@3.0.0-beta.3'
   - '@nocobase/app-testing@3.0.0-beta.1'
-  - '@nocobase/app-websocket@3.0.0-beta.1'
-  - '@nocobase/audit@3.0.0-beta.2'
-  - '@nocobase/authorization@3.0.0-beta.1'
+  - '@nocobase/app-websocket@3.0.0-beta.2'
+  - '@nocobase/audit@3.0.0-beta.3'
+  - '@nocobase/authorization@3.0.0-beta.2'
   - '@nocobase/caching@3.0.0-beta.1'
   - '@nocobase/concurrency@3.0.0-beta.1'
   - '@nocobase/config@3.0.0-beta.1'
-  - '@nocobase/db@3.0.0-beta.1'
-  - '@nocobase/db-mssql@3.0.0-beta.1'
-  - '@nocobase/db-mysql@3.0.0-beta.1'
-  - '@nocobase/db-oracle@3.0.0-beta.1'
+  - '@nocobase/db@3.0.0-beta.2'
+  - '@nocobase/db-mssql@3.0.0-beta.2'
+  - '@nocobase/db-mysql@3.0.0-beta.2'
+  - '@nocobase/db-oracle@3.0.0-beta.2'
   - '@nocobase/db-postgres@3.0.0-beta.1'
   - '@nocobase/db-sqlite@3.0.0-beta.1'
-  - '@nocobase/dev-config@3.0.0-beta.1'
+  - '@nocobase/dev-config@3.0.0-beta.2'
   - '@nocobase/drive@3.0.0-beta.1'
   - '@nocobase/i18n@3.0.0-beta.1'
-  - '@nocobase/jobs@3.0.0-beta.2'
-  - '@nocobase/lifecycle@3.0.0-beta.1'
+  - '@nocobase/jobs@3.0.0-beta.3'
+  - '@nocobase/lifecycle@3.0.0-beta.2'
   - '@nocobase/logging@3.0.0-beta.1'
-  - '@nocobase/message-broker@3.0.0-beta.1'
+  - '@nocobase/message-broker@3.0.0-beta.2'
   - '@nocobase/queue@3.0.0-beta.1'
   - '@nocobase/realtime@3.0.0-beta.1'
   - '@nocobase/repository-input@3.0.0-beta.1'
   - '@nocobase/service-provider@3.0.0-beta.1'
-  - '@nocobase/session@3.0.0-beta.1'
+  - '@nocobase/session@3.0.0-beta.2'
   - '@nocobase/snowflake@3.0.0-beta.1'
-  - '@nocobase/acp-bridge@3.0.0-beta.1'
-  - '@nocobase/agent-protocol@3.0.0-beta.1'
+  - '@nocobase/acp-bridge@3.0.0-beta.2'
+  - '@nocobase/agent-protocol@3.0.0-beta.2'
   - '@nocobase/api-client@3.0.0-beta.1'
-  - '@nocobase/backup@3.0.0-beta.1'
+  - '@nocobase/backup@3.0.0-beta.2'
   - '@nocobase/cli-envelope@3.0.0-beta.1'
   - '@nocobase/db-testing@3.0.0-beta.1'
-  - '@nocobase/mailer@3.0.0-beta.1'
+  - '@nocobase/mailer@3.0.0-beta.2'
   - '@nocobase/secrets@3.0.0-beta.1'
   - '@nocobase/tar@3.0.0-beta.1'
   - '@nocobase/worker-thread@3.0.0-beta.1'
 
 # Preferences and invitation acceptance can run without API Keys in the patched Users plugin.
 packageExtensions:
-  '@nocobase/app-plugin-users@3.0.0-beta.2':
+  '@nocobase/app-plugin-users@3.0.0-beta.3':
     peerDependenciesMeta:
       '@nocobase/app-plugin-api-keys':
         optional: true

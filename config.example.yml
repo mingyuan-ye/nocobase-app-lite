@@ -185,6 +185,17 @@ auth:
     autoSignIn: true
   session:
     storeSessionInDatabase: true
+  # Disable a built-in sign-in method by name, or add a social/OIDC provider.
+  # Keep provider IDs stable for linked accounts and limit sign-in to existing users.
+  # authenticators:
+  #   device:
+  #     enabled: false
+  #   okta:
+  #     type: oidc
+  #     discoveryUrl: https://example.okta.com/.well-known/openid-configuration
+  #     clientId: replace-with-the-client-id
+  #     clientSecret: replace-with-the-client-secret
+  #     signUp: existing
 
 # DB_DIALECT, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSL and DB_FILENAME override the main
 # connection's fields from the environment.

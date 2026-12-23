@@ -1,5 +1,5 @@
 diff --git a/dist/server/api-docs.js b/dist/server/api-docs.js
-index 80b786d1dc97d4b892ca97801a5b052931953e23..4fa878c0542b7548928d071387e6d5b94c26165c 100644
+index 80b786d..4fa878c 100644
 --- a/dist/server/api-docs.js
 +++ b/dist/server/api-docs.js
 @@ -68,7 +68,7 @@ export function createSessionApiDocsAccess(resolveAuth) {
@@ -12,10 +12,10 @@ index 80b786d1dc97d4b892ca97801a5b052931953e23..4fa878c0542b7548928d071387e6d5b9
              }
              catch (error) {
 diff --git a/dist/server/auth.d.ts b/dist/server/auth.d.ts
-index 14bd43573ed4bc9325f872d3878f245177c4df3f..7f611e6b6176f1c56652c0efe69927363534129d 100644
+index 2c3b867..e781ebd 100644
 --- a/dist/server/auth.d.ts
 +++ b/dist/server/auth.d.ts
-@@ -38,7 +38,7 @@ export interface IssuedCredential {
+@@ -58,7 +58,7 @@ export declare function credentialHolds(auth: AuthSession | undefined, action: s
   */
  export type CredentialResolver = (headers: Headers) => Promise<IssuedCredential | undefined>;
  export type AuthSession = {
@@ -24,7 +24,7 @@ index 14bd43573ed4bc9325f872d3878f245177c4df3f..7f611e6b6176f1c56652c0efe6992736
      session: Session;
      /** Set when the request authenticated with an issued credential rather than a session or an API key. */
      credential?: IssuedCredential;
-@@ -119,6 +119,9 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
+@@ -139,6 +139,9 @@ export type CredentialRoutePolicy = (context: Context, credential: IssuedCredent
  export declare class Auth {
      private auth;
      private readonly httpObservers;
@@ -34,7 +34,7 @@ index 14bd43573ed4bc9325f872d3878f245177c4df3f..7f611e6b6176f1c56652c0efe6992736
      private readonly connection;
      private options;
      private resetPolicy;
-@@ -172,6 +175,11 @@ export declare class Auth {
+@@ -192,6 +195,11 @@ export declare class Auth {
      /** Better Auth's context, typed loosely so the instance's own options do not depend on it. */
      private currentContext;
      getSession(headers: Headers, options?: GetSessionOptions): Promise<AuthSession>;
@@ -47,7 +47,7 @@ index 14bd43573ed4bc9325f872d3878f245177c4df3f..7f611e6b6176f1c56652c0efe6992736
      private credentialSession;
      /** Protect writes authenticated by a browser cookie, including routes that skip normal session lookup. */
 diff --git a/dist/server/auth.js b/dist/server/auth.js
-index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d354188a1678c8 100644
+index 0d574e8..c52d17f 100644
 --- a/dist/server/auth.js
 +++ b/dist/server/auth.js
 @@ -1,3 +1,4 @@
@@ -67,7 +67,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
  import { setSessionCookie } from 'better-auth/cookies';
  import { findInvalidTrustedProxies } from '@better-auth/core/utils/ip';
  import { accountDisabledError, accountStatePlugin, guardSessionLookups, isInactiveUser, } from './account-state.js';
-@@ -76,6 +80,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
+@@ -94,6 +98,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
  export class Auth {
      auth;
      httpObservers = new WeakMap();
@@ -77,7 +77,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
      connection;
      options;
      resetPolicy;
-@@ -228,6 +235,47 @@ export class Auth {
+@@ -272,6 +279,47 @@ export class Auth {
                  before: Object.assign(async (...args) => {
                      await resetGate(...args);
                      await sessionGuard(...args);
@@ -125,7 +125,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
                      return configuredBefore(...args);
                  }, configuredBefore),
                  after: Object.assign(async (...args) => {
-@@ -411,6 +459,41 @@ export class Auth {
+@@ -456,6 +504,41 @@ export class Auth {
       * its own rate-limit bucket and a direct connection is not mistaken for an unknown one.
       */
      async handler(request, options = {}) {
@@ -167,7 +167,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
          const anchored = this.withAnchoredClientAddress(request, options.clientAddress);
          if (options.onIdentity)
              this.httpObservers.set(anchored, options.onIdentity);
-@@ -490,24 +573,60 @@ export class Auth {
+@@ -535,24 +618,60 @@ export class Auth {
                  return this.credentialSession(credential);
          }
          // A cached session cookie outlives revocation; only the stored session says whether it is still valid.
@@ -234,7 +234,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
      /** The session of an issued credential: its user, unless gone or disabled. */
      async credentialSession(credential) {
          const context = await this.auth.$context;
-@@ -747,7 +866,7 @@ export class Auth {
+@@ -792,7 +911,7 @@ export class Auth {
          return false;
      }
      optional(options = {}) {
@@ -243,7 +243,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
              const originFailure = await this.checkCookieWriteOrigin(context);
              if (originFailure)
                  return originFailure;
-@@ -757,7 +876,7 @@ export class Auth {
+@@ -802,7 +921,7 @@ export class Auth {
              }
              let auth;
              try {
@@ -252,7 +252,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
              }
              catch (error) {
                  if (error instanceof APIError)
-@@ -773,9 +892,10 @@ export class Auth {
+@@ -818,9 +937,10 @@ export class Auth {
                  return credentialNotAccepted(context);
              await next();
          };
@@ -264,7 +264,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
              const originFailure = await this.checkCookieWriteOrigin(context);
              if (originFailure)
                  return originFailure;
-@@ -785,7 +905,7 @@ export class Auth {
+@@ -830,7 +950,7 @@ export class Auth {
              }
              let auth;
              try {
@@ -273,7 +273,7 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
                  // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
              }
              catch (error) {
-@@ -820,6 +940,7 @@ export class Auth {
+@@ -865,6 +985,7 @@ export class Auth {
              }
              await next();
          };
@@ -282,10 +282,10 @@ index d58c82593ace3291e31902251226563ac324e6e8..4794c48846e922e53397bf6492d35418
  }
  export function createAuthentication(options) {
 diff --git a/dist/server/providers/authentication.js b/dist/server/providers/authentication.js
-index 662224813939e16d746432f39b46b02ad8f52b33..1b304a4114497f68c1a0dc040cbdad78945b9520 100644
+index 1fe322a..b698bff 100644
 --- a/dist/server/providers/authentication.js
 +++ b/dist/server/providers/authentication.js
-@@ -107,7 +107,7 @@ export class AuthenticationProvider extends ServiceProvider {
+@@ -147,7 +147,7 @@ export class AuthenticationProvider extends ServiceProvider {
                              disableCookieCache: true,
                          });
                          // An issued credential, such as an agent's run token, is not the person's own connection.
@@ -295,7 +295,7 @@ index 662224813939e16d746432f39b46b02ad8f52b33..1b304a4114497f68c1a0dc040cbdad78
                              : undefined;
                      }
 diff --git a/dist/server/user-administration.js b/dist/server/user-administration.js
-index ff171e148f5baf0ff754fb7a3402c261102f2b9f..2bf747f6e1dd6ca5e000dce85f70ae37b17a70c6 100644
+index ff171e1..2bf747f 100644
 --- a/dist/server/user-administration.js
 +++ b/dist/server/user-administration.js
 @@ -284,8 +284,10 @@ class DefaultUserAdministrationService {

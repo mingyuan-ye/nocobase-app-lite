@@ -1,8 +1,8 @@
 diff --git a/dist/tools/scripts/utils/build-server-dist-package.mjs b/dist/tools/scripts/utils/build-server-dist-package.mjs
-index 488617c00b450908210f094fac0205324bdf7ce8..59ebc693f160223a7a3dde1bff7cc38124f32232 100644
+index 35503df..2112c41 100644
 --- a/dist/tools/scripts/utils/build-server-dist-package.mjs
 +++ b/dist/tools/scripts/utils/build-server-dist-package.mjs
-@@ -219,7 +219,8 @@ const writeDistWorkspace = () => {
+@@ -220,7 +220,8 @@ const writeDistWorkspace = () => {
        'allowBuilds:',
        '  better-sqlite3: false',
        '  oracledb: true',
@@ -13,7 +13,7 @@ index 488617c00b450908210f094fac0205324bdf7ce8..59ebc693f160223a7a3dde1bff7cc381
        '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
        "  '@mongodb-js/zstd': false",
 diff --git a/dist/tools/scripts/utils/retarget-native.mjs b/dist/tools/scripts/utils/retarget-native.mjs
-index bf2f1508fbd76148c27aae954c25c7e66e216e16..401fc14ec2539b614bd05c76de5d9e5ef36090b2 100644
+index bf2f150..401fc14 100644
 --- a/dist/tools/scripts/utils/retarget-native.mjs
 +++ b/dist/tools/scripts/utils/retarget-native.mjs
 @@ -116,7 +116,9 @@ const skippedBuilds = readSkippedBuilds();

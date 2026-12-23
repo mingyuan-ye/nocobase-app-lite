@@ -1,5 +1,5 @@
 diff --git a/dist/server/extension/http-gateway.js b/dist/server/extension/http-gateway.js
-index 7735f574af551c89ae4476bbe1e6cb60985a4320..bdf9f110d82709af4476e475dc679fae4778946b 100644
+index 7735f57..bdf9f11 100644
 --- a/dist/server/extension/http-gateway.js
 +++ b/dist/server/extension/http-gateway.js
 @@ -12,11 +12,12 @@ export function createAuthorizationRoutes(auth, authorization, submission) {
@@ -40,10 +40,10 @@ index 7735f574af551c89ae4476bbe1e6cb60985a4320..bdf9f110d82709af4476e475dc679fae
  }
  /** The request carrying this request's id, so a settings router answers with the same one. */
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 834e34f49bccc29c2de3a311e2eb1d579ed98e97..d6525a6963a553ac783cbda0e17188df0285e916 100644
+index 959c231..c735860 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
-@@ -334,14 +334,16 @@ export { requireSettings, submitSettingsMutation };
+@@ -336,14 +336,16 @@ export { requireSettings, submitSettingsMutation };
  export { AUTHORIZATION_ERROR_DOMAIN };
  /** Requires a signed-in identity, including a scoped key checked against its scope. */
  export function requireAuthorization(container) {
@@ -52,23 +52,23 @@ index 834e34f49bccc29c2de3a311e2eb1d579ed98e97..d6525a6963a553ac783cbda0e17188df
 +    return auth.withHttpSessionGuard(every(auth.required({ scopedKeys: true }), container.resolve(authorizationToken).middleware()));
  }
  /**
-  * The first middleware of a role administration route: a signed-in person, never an API key, since every role action
-  * is for people only. Then the caller's authorization context.
+  * The first middleware of a role administration route: a person, or a credential, which `roleGuard()` then lets through
+  * only with the role action it was given. Then the caller's authorization context.
   */
  export function requireRoleAuthorization(container) {
--    return every(container.resolve(authenticationToken).required(), container.resolve(authorizationToken).middleware());
+-    return every(container.resolve(authenticationToken).required({ scopedKeys: true }), container.resolve(authorizationToken).middleware());
 +    const auth = container.resolve(authenticationToken);
-+    return auth.withHttpSessionGuard(every(auth.required(), container.resolve(authorizationToken).middleware()));
++    return auth.withHttpSessionGuard(every(auth.required({ scopedKeys: true }), container.resolve(authorizationToken).middleware()));
  }
  /** Requires a role administration action before validating the endpoint's input. */
  export function roleGuard(action) {
-@@ -356,7 +358,8 @@ export function requireRuleAccess(container, id, action) {
+@@ -358,7 +360,8 @@ export function requireRuleAccess(container, id, action) {
          await context.var.authz.require(actionAccess(id, action));
          await next();
      };
--    return every(container.resolve(authenticationToken).required(), container.resolve(authorizationToken).middleware(), guard);
+-    return every(container.resolve(authenticationToken).required({ scopedKeys: true }), container.resolve(authorizationToken).middleware(), guard);
 +    const auth = container.resolve(authenticationToken);
-+    return auth.withHttpSessionGuard(every(auth.required(), container.resolve(authorizationToken).middleware(), guard));
++    return auth.withHttpSessionGuard(every(auth.required({ scopedKeys: true }), container.resolve(authorizationToken).middleware(), guard));
  }
  /** Requires a settings grant before validating the endpoint's input. */
  export function settingsGuard(id, action) {
