@@ -72,6 +72,7 @@ export function AppSidebarFooter(): ReactElement | null {
       {!custom && (
         <a
           href={brandUrl}
+          aria-label={label}
           target='_blank'
           rel='noopener noreferrer'
           className='flex flex-col gap-1 hover:underline'

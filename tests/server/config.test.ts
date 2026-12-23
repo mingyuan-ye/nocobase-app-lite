@@ -58,6 +58,20 @@ describe('application config', () => {
     await rm(configRoot, { recursive: true, force: true });
   });
 
+  it('keeps an isolated SQLite filename free of PostgreSQL database defaults', async () => {
+    const filename = path.join(configRoot, 'isolated.sqlite');
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: { DB_DIALECT: 'sqlite', DB_FILENAME: filename },
+    });
+    const main =
+      runtime.config.get<AppDatabaseConfig>('database')!.connections.main;
+    expect(main).toMatchObject({ dialect: 'sqlite', filename });
+    // The SQLite driver takes database in preference to filename.
+    expect(main).not.toHaveProperty('database');
+  });
+
   it('merges the Redis YAML example with the real template defaults', async () => {
     const source = await readFile(
       new URL('../../config.example.yml', import.meta.url),

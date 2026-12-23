@@ -154,7 +154,7 @@ describe('shell translations', () => {
     expect(version).toBeVisible();
     expect(
       screen.getByRole('link', {
-        name: 'AI + NocoBase Build with AI. Build on NocoBase.',
+        name: 'AI + NocoBase · Build with AI. Build on NocoBase.',
       }),
     ).toHaveAttribute('href', 'https://www.nocobase.com/');
     act(() => version.parentElement?.focus());

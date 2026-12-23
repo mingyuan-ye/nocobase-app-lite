@@ -12,8 +12,8 @@ export default defineAppDatabaseConfig(
         dialect: 'postgres',
         host: 'localhost',
         port: 5432,
-        database: 'nocobase-app-lite',
-        username: 'nocobase-app-lite',
+        // Supply the PostgreSQL database and user in config.yml. A shared 'database'
+        // default overrides SQLite's per-connection filename, even in isolated tests.
         schema: 'public',
         ssl: false,
         schemaManagement: 'managed',
