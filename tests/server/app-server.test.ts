@@ -1446,6 +1446,16 @@ function createInstalledStandaloneServer(
 }
 
 function createEmbeddedPluginFixture(rootDir: string): void {
+  // The embedded app also starts the receipt cleanup job. Give its isolated
+  // database the application migrations that create the table it reads.
+  const main = path.join(rootDir, 'database', 'main');
+  mkdirSync(main, { recursive: true });
+  symlinkSync(
+    path.resolve(import.meta.dirname, '../../database/main/migrations'),
+    path.join(main, 'migrations'),
+    'junction',
+  );
+
   // Derived from the composition root rather than written out again. The embedded server resolves every plugin
   // `server/plugins.ts` declares, and a temporary root resolves nothing it is not given, so a separate list has to
   // be updated whenever a plugin is registered — and a copy of a list is a copy that goes stale.
@@ -1633,7 +1643,8 @@ async function prepareDefaultSchema(config: TestAppConfig): Promise<void> {
       if (
         !main ||
         !('filename' in main) ||
-        main.filename !== connection.filename
+        main.filename !== connection.filename ||
+        ('database' in main && main.database !== connection.filename)
       )
         throw new Error('Expected the isolated test database.');
       await runAppMigrations(database, {
