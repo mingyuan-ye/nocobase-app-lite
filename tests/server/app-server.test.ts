@@ -10,9 +10,9 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
-  readFileSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer as createHttpServer, type Server } from 'node:http';
@@ -605,6 +605,9 @@ describe('app server', () => {
       }),
     );
 
+    const database = app.container.resolve(databaseManagerToken);
+    const client = await database.connection('main').client<Knex>();
+    expect(await client.schema.hasTable('mutation_receipts')).toBe(true);
     const page = await requestApp(app, 'http://localhost/');
     const html = await page.text();
     // Read from the application root's config.yml, not from process.env.
@@ -1448,7 +1451,7 @@ function createInstalledStandaloneServer(
 function createEmbeddedPluginFixture(rootDir: string): void {
   // The embedded app also starts the receipt cleanup job. Give its isolated
   // database the application migrations that create the table it reads.
-  const main = path.join(rootDir, 'database', 'main');
+  const main = path.join(rootDir, 'dist', 'database', 'main');
   mkdirSync(main, { recursive: true });
   symlinkSync(
     path.resolve(import.meta.dirname, '../../database/main/migrations'),
