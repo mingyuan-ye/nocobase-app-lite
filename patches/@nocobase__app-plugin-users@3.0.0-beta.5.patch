@@ -19,10 +19,10 @@ index b00b19e..b566b90 100644
      setValue: change,
      field: (name) => ({
 diff --git a/client/pages/users/user-form-components.tsx b/client/pages/users/user-form-components.tsx
-index 20d6780..ca7222c 100644
+index 0b56fe2..67b84b5 100644
 --- a/client/pages/users/user-form-components.tsx
 +++ b/client/pages/users/user-form-components.tsx
-@@ -325,9 +325,11 @@ export function UserFormFrame<
+@@ -326,9 +326,11 @@ export function UserFormFrame<
  >({
    form,
    children,
@@ -34,7 +34,7 @@ index 20d6780..ca7222c 100644
  }): ReactElement {
    const { t } = useTranslation(USERS_NAMESPACE);
    const { creating, formId, frame } = form;
-@@ -435,6 +437,7 @@ export function UserFormFrame<
+@@ -436,6 +438,7 @@ export function UserFormFrame<
          footer={actions}
        >
          {body}
@@ -104,7 +104,7 @@ index 32e5f48..5b0ae9f 100644
 +  return <UserFormContent key={userId ?? '$new'} {...props} />;
  }
 diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
-index 1638a6b..d25d5f9 100644
+index 5e74ac1..04c12ba 100644
 --- a/client/pages/users/user-list-components.tsx
 +++ b/client/pages/users/user-list-components.tsx
 @@ -69,16 +69,18 @@ const PHONE_PLUS =
@@ -200,10 +200,10 @@ index 637dbd9..dfe8613 100644
  
  export default users;
 diff --git a/client/user-client.ts b/client/user-client.ts
-index 47cf32d..f49525d 100644
+index fe1f0d8..3389a73 100644
 --- a/client/user-client.ts
 +++ b/client/user-client.ts
-@@ -43,6 +43,7 @@ export interface ManagedUser {
+@@ -56,6 +56,7 @@ export interface ManagedUser {
    readonly emailVerified: boolean;
    readonly disabledAt: string | null;
    readonly createdAt: string;
@@ -251,10 +251,10 @@ index 8dd67a0..641948a 100644
  /**
   * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
 diff --git a/dist/client/user-client.d.ts b/dist/client/user-client.d.ts
-index e71fa82..8528085 100644
+index 1ddca30..12fd695 100644
 --- a/dist/client/user-client.d.ts
 +++ b/dist/client/user-client.d.ts
-@@ -38,6 +38,7 @@ export interface ManagedUser {
+@@ -41,6 +41,7 @@ export interface ManagedUser {
      readonly emailVerified: boolean;
      readonly disabledAt: string | null;
      readonly createdAt: string;
@@ -420,10 +420,10 @@ index 1d815d1..825aaf7 100644
  import { apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/schemas.d.ts b/dist/server/routes/schemas.d.ts
-index 22c52b8..d550399 100644
+index f3d947d..9c4fdb5 100644
 --- a/dist/server/routes/schemas.d.ts
 +++ b/dist/server/routes/schemas.d.ts
-@@ -116,6 +116,7 @@ export declare const PreferenceInput: z.ZodObject<{
+@@ -117,6 +117,7 @@ export declare const PreferenceInput: z.ZodObject<{
   * field of its own documents it with `ManagedUserSchema.extend({ ... })`, which is a new, unnamed schema.
   */
  export declare const ManagedUserSchema: z.ZodObject<{
@@ -432,7 +432,7 @@ index 22c52b8..d550399 100644
      name: z.ZodString;
      username: z.ZodOptional<z.ZodString>;
 diff --git a/dist/server/routes/schemas.js b/dist/server/routes/schemas.js
-index d5a246d..f38c23e 100644
+index 9227004..8f79625 100644
 --- a/dist/server/routes/schemas.js
 +++ b/dist/server/routes/schemas.js
 @@ -157,6 +157,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
@@ -516,10 +516,10 @@ index d2e75e2..bab52be 100644
      }
      async revokeSessions(userId, actorId = this.requestActorId) {
 diff --git a/package.json b/package.json
-index 709b61f..92f45b8 100644
+index 5463191..a9f3530 100644
 --- a/package.json
 +++ b/package.json
-@@ -164,6 +164,9 @@
+@@ -184,6 +184,9 @@
      "vitest": "^4.1.10"
    },
    "peerDependenciesMeta": {

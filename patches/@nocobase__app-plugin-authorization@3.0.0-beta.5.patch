@@ -40,10 +40,10 @@ index 7735f57..bdf9f11 100644
  }
  /** The request carrying this request's id, so a settings router answers with the same one. */
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 959c231..c735860 100644
+index aa9c809..5b959cb 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
-@@ -336,14 +336,16 @@ export { requireSettings, submitSettingsMutation };
+@@ -351,14 +351,16 @@ export { requireSettings, submitSettingsMutation };
  export { AUTHORIZATION_ERROR_DOMAIN };
  /** Requires a signed-in identity, including a scoped key checked against its scope. */
  export function requireAuthorization(container) {
@@ -62,7 +62,7 @@ index 959c231..c735860 100644
  }
  /** Requires a role administration action before validating the endpoint's input. */
  export function roleGuard(action) {
-@@ -358,7 +360,8 @@ export function requireRuleAccess(container, id, action) {
+@@ -373,7 +375,8 @@ export function requireRuleAccess(container, id, action) {
          await context.var.authz.require(actionAccess(id, action));
          await next();
      };
