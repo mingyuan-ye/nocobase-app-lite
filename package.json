@@ -9,7 +9,7 @@
   },
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "3.0.0-beta.12",
+    "defaultTemplateVersion": "3.0.0-beta.15",
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",
