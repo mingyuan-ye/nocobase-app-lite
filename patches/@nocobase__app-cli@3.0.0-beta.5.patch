@@ -1,5 +1,5 @@
 diff --git a/dist/tools/scripts/utils/build-server-dist-package.mjs b/dist/tools/scripts/utils/build-server-dist-package.mjs
-index 35503df..2112c41 100644
+index b530a99..2e80d57 100644
 --- a/dist/tools/scripts/utils/build-server-dist-package.mjs
 +++ b/dist/tools/scripts/utils/build-server-dist-package.mjs
 @@ -220,7 +220,8 @@ const writeDistWorkspace = () => {
@@ -9,9 +9,9 @@ index 35503df..2112c41 100644
 -      '  esbuild: true',
 +      '  # Keep the portable launcher until retargeting. Postinstall links it to the build machine binary.',
 +      '  esbuild: false',
-       '  tesseract.js: false',
        '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
        "  '@mongodb-js/zstd': false",
+       '  node-liblzma: false',
 diff --git a/dist/tools/scripts/utils/retarget-native.mjs b/dist/tools/scripts/utils/retarget-native.mjs
 index bf2f150..401fc14 100644
 --- a/dist/tools/scripts/utils/retarget-native.mjs

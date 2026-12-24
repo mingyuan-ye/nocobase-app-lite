@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import jaJP from '../../client/locales/ja-JP.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import HomePage from '../../client/pages/home/index.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -21,6 +22,13 @@ it.each([
     title: 'Project Workspace',
     overview: 'Project overview',
     description: 'This is where project metrics and quick links will appear.',
+  },
+  {
+    locale: 'ja-JP',
+    copy: jaJP,
+    title: 'プロジェクト管理',
+    overview: 'プロジェクトの概要',
+    description: 'ここにプロジェクトの主な指標とクイックリンクが表示されます。',
   },
 ])(
   'shows the configured application title and the overview in $locale',
@@ -45,6 +53,7 @@ it.each([
 it.each([
   { locale: 'zh-CN', copy: zhCN, heading: '欢迎使用' },
   { locale: 'en-US', copy: enUS, heading: 'Welcome' },
+  { locale: 'ja-JP', copy: jaJP, heading: 'ようこそ' },
 ])(
   'shows a localized heading for the default template title in $locale',
   async ({ locale, copy, heading }) => {

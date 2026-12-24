@@ -174,6 +174,7 @@ const systemEnUS = {
   'routeOverlay.keepEditing': 'Keep editing',
   'routeOverlay.discard': 'Discard',
   'status.deniedDescription': 'You do not have permission to access {{label}}.',
+  'status.deniedPage': 'You do not have permission to access this page.',
   'status.routeFailedDescription':
     'Route {{label}} from {{packageName}} could not be loaded.',
   shell: {
