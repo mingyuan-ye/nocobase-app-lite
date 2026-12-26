@@ -1,5 +1,6 @@
 import {
   copyFile,
+  mkdir,
   mkdtemp,
   realpath,
   rm,
@@ -25,7 +26,12 @@ let root: string;
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'asset-url-build-')));
-  for (const file of ['vite.config.ts', 'package.json']) {
+  await mkdir(path.join(root, 'branding'));
+  for (const file of [
+    'vite.config.ts',
+    'package.json',
+    'branding/brand.json',
+  ]) {
     await copyFile(path.join(appRoot, file), path.join(root, file));
   }
   await symlink(

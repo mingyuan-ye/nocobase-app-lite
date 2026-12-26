@@ -1,12 +1,9 @@
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { cn } from 'cn';
 
-import {
-  BRAND_MARK_PATH,
-  BRAND_MARK_TRANSLATE,
-} from './brand-mark-geometry.js';
+import { brandImageSrc } from '#lib/brand-image';
 
-/** Keep the brand recognizable; the orbit, rather than the bricks, conveys progress. */
+/** Keep the brand recognizable; the orbit, rather than the logo, conveys progress. */
 export function BrandLoadingMark({
   className,
   ...props
@@ -36,14 +33,13 @@ export function BrandLoadingMark({
           strokeLinecap='round'
         />
       </g>
-      <g
-        transform='translate(15 17.176475219726562) scale(.34)'
-        fill='currentColor'
-      >
-        <g transform={BRAND_MARK_TRANSLATE}>
-          <path d={BRAND_MARK_PATH} />
-        </g>
-      </g>
+      <image
+        href={brandImageSrc('/assets/favicon.svg')}
+        x='15'
+        y='15'
+        width='34'
+        height='34'
+      />
     </svg>
   );
 }

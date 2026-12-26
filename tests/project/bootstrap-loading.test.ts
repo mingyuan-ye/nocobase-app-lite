@@ -62,10 +62,12 @@ describe('bootstrap loading in index.html', () => {
 
 describe('lite application shell', () => {
   it.each(['', '/main'])(
-    'does not request a Web Push manifest under "%s"',
+    'loads the static application manifest under "%s"',
     (publicBasePath) => {
       const rendered = injectSpaRuntimeHtml(html, { publicBasePath });
-      expect(rendered).not.toMatch(/<link[^>]+rel="manifest"/u);
+      expect(rendered).toMatch(
+        /<link[^>]+rel="manifest"[^>]*manifest\.webmanifest/u,
+      );
     },
   );
 });
