@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { defineAppConfig } from '@nocobase/app-server/config';
 import {
   allowsCustomSidebarFooter,
@@ -157,7 +158,10 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const customFooter = allowsCustomSidebarFooter(edition);
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
-    defaults: { personalSettings: { openMode: 'page' } },
+    defaults: {
+      app: { title: brand.name, watermark: '' },
+      personalSettings: { openMode: 'page' },
+    },
     fields: declared,
     writable: Object.keys(declared),
     apply: Object.fromEntries(

@@ -70,6 +70,22 @@ export function AppBrand(inputProps: AppBrandProps): ReactElement {
             light={logo.mark}
           />
         </span>
+      ) : !brand.customLogo ? (
+        <span className='flex min-w-0 items-center gap-2.5'>
+          <ThemedLogo
+            alt=''
+            className='size-8 shrink-0'
+            dark={logo.dark}
+            fallback={<span hidden />}
+            light={logo.light}
+          />
+          <span
+            title={title}
+            className='truncate font-heading text-lg font-semibold'
+          >
+            {title}
+          </span>
+        </span>
       ) : (
         <span className='h-8 min-w-0 overflow-hidden'>
           <ThemedLogo

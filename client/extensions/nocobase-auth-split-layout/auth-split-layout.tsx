@@ -14,7 +14,7 @@ export interface AuthSplitLayoutProps {
   readonly children: ReactNode;
   /** A short line at the bottom of the form column, such as terms or a copyright. */
   readonly footer?: ReactNode;
-  /** What fills the right half from the `xl` breakpoint up, such as a product screenshot or a few highlights. */
+  /** What fills the right half from 900px up, such as a product screenshot or a few highlights. */
   readonly aside?: ReactNode;
   /** The accessible name of the `aside` landmark. */
   readonly asideLabel?: string;
@@ -37,24 +37,20 @@ export function AuthSplitLayout({
     <div
       className={cn(
         'grid min-h-svh bg-background text-foreground',
-        aside ? 'xl:grid-cols-2' : null,
+        aside ? 'min-[900px]:grid-cols-2' : null,
         className,
       )}
     >
-      <div className='flex flex-col gap-6 p-6 md:p-10'>
-        <AuthBrand
-          className='justify-center md:justify-start'
-          logo={logo}
-          name={name}
-        />
+      <div className='flex flex-col min-w-0 gap-6 p-6 md:p-10'>
         <main className='flex flex-1 items-center justify-center'>
-          <div className='w-full max-w-sm'>
-            <header className='mb-8 grid gap-1.5'>
-              <h1 className='font-heading text-2xl font-semibold tracking-tight'>
+          <div className='w-full min-w-0 max-w-sm'>
+            <AuthBrand className='mb-10' logo={logo} name={name} />
+            <header className='mb-8 grid gap-2.5'>
+              <h1 className='font-heading text-3xl font-semibold tracking-tight'>
                 {title}
               </h1>
               {description ? (
-                <p className='text-sm text-balance text-muted-foreground'>
+                <p className='text-base wrap-anywhere text-balance text-muted-foreground'>
                   {description}
                 </p>
               ) : null}
@@ -71,9 +67,9 @@ export function AuthSplitLayout({
       {aside ? (
         <aside
           aria-label={asideLabel}
-          className='relative isolate hidden overflow-hidden border-l bg-muted xl:block'
+          aria-hidden={asideLabel ? undefined : true}
+          className='relative isolate hidden overflow-hidden bg-muted min-[900px]:block'
         >
-          <DotPattern className='-z-10 [mask-image:linear-gradient(to_bottom,black,transparent)]' />
           {aside}
         </aside>
       ) : null}
@@ -96,31 +92,15 @@ function AuthBrand({
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       {logo ? (
-        <span className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-background p-1.5 shadow-xs [&_img]:size-full [&_img]:object-contain [&_svg]:size-5'>
+        <span className='flex size-11 shrink-0 items-center justify-center overflow-hidden [&_img]:size-full [&_img]:object-contain [&_svg]:size-5'>
           {logo}
         </span>
       ) : null}
       {name ? (
-        <span className='font-heading text-base font-semibold tracking-tight'>
+        <span className='font-heading text-xl font-semibold wrap-anywhere tracking-tight'>
           {name}
         </span>
       ) : null}
     </div>
-  );
-}
-
-function DotPattern({
-  className,
-}: {
-  readonly className?: string;
-}): ReactElement {
-  return (
-    <div
-      aria-hidden='true'
-      className={cn(
-        'pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklch,var(--foreground)_14%,transparent)_1px,transparent_1px)] [background-size:16px_16px]',
-        className,
-      )}
-    />
   );
 }

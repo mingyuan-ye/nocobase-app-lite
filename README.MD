@@ -34,6 +34,20 @@ pnpm dev
 
 `pnpm dev` starts the API server and the Vite client together, picks free ports if the defaults are taken, and prints the URL to open. Use the printed URL rather than assuming a port.
 
+### 设置项目品牌
+
+安装依赖后，只需替换 [branding](branding/) 里的三个文件，然后在仓库根目录运行 `pnpm branding`。重启 `pnpm dev` 查看结果，部署前重新构建。
+
+| 文件                                    | 内容                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [icon.svg](branding/icon.svg)           | 带圆角底色的方形图标。使用内嵌路径，确保缩到 16 像素后仍可辨认。                                                      |
+| [login-art.jpg](branding/login-art.jpg) | 竖版插画。主体放在中央，右栏铺满并裁切边缘，窗口宽度低于 900px 时隐藏。                                               |
+| [brand.json](branding/brand.json)       | `name` 为应用名，`subtitle` 为登录副标题，`themeColor` 为 `#RRGGBB` 主色。请选择与白色文字对比度至少为 4.5:1 的颜色。 |
+
+把三个源文件和 `public/` 下生成的浏览器图标、触屏图标、PWA 图标及清单一起提交。页面在开发和构建时直接读取名称、副标题、插画和主色。深色模式会提亮主色，并将浏览器工具栏切换为深色。
+
+已有项目如在 `config.yml` 中显式设置了 `client.app.title`、`logo` 或 `favicon`，对应设置优先。移除这些覆盖项后再启动即可使用品牌文件。保留登录后侧栏底部的 NocoBase 声明及链接。
+
 ### Develop against another backend
 
 Set `PROXY_TARGET_URL` to the backend application's public URL, including its mount path but excluding `/api`:
@@ -73,7 +87,7 @@ APP_SERVER_PORT=13399 PROXY_TARGET_URL=http://127.0.0.1:13000/main pnpm dev
 
 `pnpm nocobase config init` wrote `config.yml` from `config.example.yml`, with a generated `secrets.keys` key filled in. Set the connection details for your PostgreSQL instance.
 
-- **Database.** PostgreSQL is the default and its driver is a runtime dependency. For local SQLite, run `pnpm nocobase config init --dialect sqlite` when creating the configuration. The command promotes the SQLite driver to runtime dependencies. Include the driver for each additional connection in `dependencies`. Run `pnpm nocobase config check --no-connect` for an offline check.
+- **Database.** PostgreSQL is the default and its driver is a runtime dependency. For local SQLite, run `pnpm nocobase config init --dialect sqlite` when creating the configuration. This template includes both SQLite and PostgreSQL runtime drivers. Include the driver for each additional connection in `dependencies`. Run `pnpm nocobase config check --no-connect` for an offline check.
 - **Change a value** with `pnpm nocobase config set key=value --target file`. Inspect the current source, policy and revision first with `pnpm nocobase config get key --explain --json`. This template omits the optional Config plugin. When a runtime store is configured, use `--target store` for writable settings there. Pin the target in scripts and run `pnpm nocobase config check` afterwards. Environment variables override the file.
 - **Where the application is served.** `APP_BASE_PATH` is the public mount path, `/main` by default, so the development URL looks like `http://127.0.0.1:13000/main/`. `APP_SERVER_PORT` and `APP_SERVER_HOST` change what the server binds to.
 - **Anything a feature you enable requires** — mail delivery, IM webhooks, storage. See each plugin’s skill for its configuration.

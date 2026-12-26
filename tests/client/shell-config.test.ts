@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { createAppClientConfig } from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 
@@ -13,10 +14,10 @@ const read = (rawConfig: Record<string, unknown>, customFooterAllowed = true) =>
   readShellConfig(createAppClientConfig({ rawConfig }), customFooterAllowed);
 
 describe('shell configuration', () => {
-  it('defaults to the sidebar entry, the full footer and the NocoBase brand', () => {
+  it('defaults to the sidebar entry, the full footer and the project brand', () => {
     expect(read({})).toEqual({
       brand: {
-        title: 'NocoBase',
+        title: brand.name,
         logo: DEFAULT_LOGO,
         customLogo: false,
         watermark: { kind: 'builtin' },
@@ -103,7 +104,7 @@ describe('shell configuration', () => {
       },
     });
     expect(config.brand).toMatchObject({
-      title: 'NocoBase',
+      title: brand.name,
       logo: DEFAULT_LOGO,
       customLogo: false,
     });

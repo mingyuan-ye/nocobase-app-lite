@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { createApp } from '../../client/app.js';
 import { createAppClientConfig } from '@nocobase/app-client';
 import { defineClientPlugins } from '@nocobase/app-client/plugins';
@@ -23,14 +24,14 @@ describe('application title', () => {
     expect(document.title).toBe(previousTitle);
   });
 
-  it('falls back to NocoBase for a blank configured title', async () => {
+  it('falls back to the project name for a blank configured title', async () => {
     const previousTitle = 'Host title';
     document.title = previousTitle;
     const app = await createTestApp('   ');
 
     await app.start();
 
-    expect(document.title).toBe('NocoBase');
+    expect(document.title).toBe(brand.name);
 
     await app.shutdown();
     expect(document.title).toBe(previousTitle);

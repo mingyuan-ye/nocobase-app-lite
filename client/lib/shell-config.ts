@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import {
   ClientApplicationContext,
   type AppClientConfig,
@@ -37,7 +38,7 @@ export interface AppLogo {
 export interface AppBranding {
   readonly title: string;
   readonly logo: AppLogo;
-  /** Whether the application configured its own logo: a white label, which drops the NocoBase marketing as well. */
+  /** Whether the application configured its own logo: a full logo that can already include the name. */
   readonly customLogo: boolean;
   /** What is drawn behind the content: the NocoBase geometry, an image of the application's own, or nothing. */
   readonly watermark: AppWatermark | undefined;
@@ -49,14 +50,12 @@ export type AppWatermark =
 
 type ConfigReader = Pick<AppClientConfig, 'get'>;
 
-const DEFAULT_TITLE = 'NocoBase';
-
-/** The NocoBase logo the template ships under `public/assets/`. */
+/** The exported brand icon under `public/assets/`. */
 export const DEFAULT_LOGO: AppLogo = Object.freeze({
-  light: '/assets/logo.png',
-  dark: '/assets/logo-dark.png',
-  mark: '/assets/logo-mark.png',
-  markDark: '/assets/logo-mark-dark.png',
+  light: '/assets/favicon.svg',
+  dark: '/assets/favicon.svg',
+  mark: '/assets/favicon.svg',
+  markDark: '/assets/favicon.svg',
 });
 
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
@@ -80,7 +79,7 @@ export function readAppBranding(config: ConfigReader | undefined): AppBranding {
   const watermark = config?.get<unknown>('app.watermark');
   return {
     title:
-      typeof title === 'string' && title.trim() ? title.trim() : DEFAULT_TITLE,
+      typeof title === 'string' && title.trim() ? title.trim() : brand.name,
     logo: logo ?? DEFAULT_LOGO,
     customLogo: logo !== undefined,
     watermark: readWatermark(watermark),

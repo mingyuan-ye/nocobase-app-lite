@@ -2,6 +2,7 @@ import { ClientApplication, toasterToken } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { readAppBranding } from './lib/shell-config.js';
 import { createToaster } from './lib/toaster.js';
 
 export class DefaultClientServiceProvider extends ServiceProvider<ClientApplication> {
@@ -14,11 +15,7 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
   }
 
   public override boot(): Promise<void> {
-    const configuredTitle = this.app.config.get<unknown>('app.title');
-    const title =
-      typeof configuredTitle === 'string' && configuredTitle.trim()
-        ? configuredTitle.trim()
-        : 'NocoBase';
+    const { title } = readAppBranding(this.app.config);
     this.previousDocumentTitle = document.title;
     document.title = title;
     return Promise.resolve();

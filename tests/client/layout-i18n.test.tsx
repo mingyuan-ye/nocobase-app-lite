@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import {
   APP_CLIENT_NAMESPACE,
   ClientApplicationContext,
@@ -1351,14 +1352,14 @@ describe('configured shell', () => {
     expect(home).toHaveTextContent('Acme');
   });
 
-  it('keeps the NocoBase logo and watermark by default', async () => {
+  it('shows the project icon and title together when no full logo is configured', async () => {
     await setup(<AppLayout routes={[overview]} />);
-    const home = screen.getByRole('link', { name: 'NocoBase home' });
-    expect(
-      within(home)
-        .getAllByRole('img', { name: 'NocoBase' })
-        .map((image) => image.getAttribute('src')),
-    ).toEqual(['/main/assets/logo.png', '/main/assets/logo-dark.png']);
+    const home = screen.getByRole('link', { name: brand.name + ' home' });
+    expect(home).toHaveTextContent(brand.name);
+    expect(home.querySelector('img')).toHaveAttribute(
+      'src',
+      '/main/assets/favicon.svg',
+    );
     expect(
       document.querySelector('main svg[data-watermark=builtin]'),
     ).not.toBeNull();

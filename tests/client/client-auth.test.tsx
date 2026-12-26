@@ -1,14 +1,9 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -129,25 +124,14 @@ describe('application authentication pages', () => {
     }
   });
 
-  it('puts the brand panel beside the form on wide screens', () => {
+  it('pairs the existing form with the project brand and decorative artwork', () => {
     renderAt('/', <LoginPage />);
-    const panel = screen.getByRole('complementary', {
-      name: 'About this application',
-    });
-    expect(panel).toHaveClass('hidden', 'xl:block');
-    expect(panel).toHaveTextContent('NocoBase 3');
-    expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent(
-      /^Build with AI\.\s*Build on NocoBase\.$/,
-    );
-    expect(panel).toHaveTextContent(
-      'The open-source foundation for building business software with AI.',
-    );
-    expect(panel).toHaveTextContent('Ready out of the box');
-    expect(panel).toHaveTextContent('Agent-friendly');
-    expect(panel).toHaveTextContent('Extensible');
-    expect(panel).toHaveTextContent(
-      "AI writes code fast. Reliable business software shouldn't be built from scratch every time.",
-    );
+    expect(screen.getByText(brand.name)).toBeVisible();
+    expect(screen.getByText(brand.subtitle)).toBeVisible();
+    const panel = document.querySelector('aside');
+    expect(panel).toHaveClass('hidden', 'min-[900px]:block');
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+    expect(panel?.querySelector('.auth-brand-panel')).toBeInTheDocument();
   });
 
   it('shows the action error', () => {

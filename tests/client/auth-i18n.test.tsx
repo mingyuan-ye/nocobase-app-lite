@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -108,7 +109,7 @@ describe('authentication translations', () => {
     }
   });
 
-  it('updates the login page, brand panel and visibility control on language change', async () => {
+  it('updates the login heading and visibility control on language change', async () => {
     const value = await runtime();
     renderPage(value, <LoginPage />);
     await act(() => value.changeLanguage('zh-CN'));
@@ -116,16 +117,11 @@ describe('authentication translations', () => {
     expect(screen.getByLabelText('用户名或邮箱')).toBeVisible();
     expect(screen.getByRole('button', { name: '显示密码' })).toBeVisible();
     expect(screen.getByRole('link', { name: '注册' })).toBeVisible();
-    expect(
-      screen.getByRole('heading', {
-        name: /^用 AI 开发业务系统\s*从 NocoBase 开始$/,
-      }),
-    ).toBeVisible();
-    expect(screen.getByText('开箱即用')).toBeVisible();
+    expect(screen.getByText(brand.subtitle)).toBeVisible();
     await act(() => value.changeLanguage('en-US'));
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   });
-  it('leaves the NocoBase brand panel out for an application with its own logo', async () => {
+  it('retains the artwork alongside an explicit logo override', async () => {
     const value = await runtime();
     const app = {
       config: createAppClientConfig({
@@ -144,7 +140,7 @@ describe('authentication translations', () => {
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect(screen.getByText('Acme')).toBeVisible();
     expect(screen.queryByText('Build on NocoBase.')).toBeNull();
-    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(document.querySelector('.auth-brand-panel')).toBeInTheDocument();
   });
   it('retranslates an existing password mismatch', async () => {
     const value = await runtime();
