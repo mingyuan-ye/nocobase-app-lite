@@ -127,6 +127,7 @@
     "playwright.config.ts",
     "scripts/branding.mjs",
     "scripts/build.mjs",
+    "scripts/source-version.mjs",
     "scripts/check-packages.mjs",
     "scripts/lint-ui.mjs",
     "scripts/test-summary.mjs"
