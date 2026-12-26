@@ -22,8 +22,8 @@ export interface AppBrandConfig {
   /** The browser tab's icon; left out, the one `index.html` names. */
   readonly favicon?: string;
   /**
-   * The image behind the content: a path under `public/`, an `https://` URL or an inline image; `''` for none. Left
-   * out, the NocoBase geometry. `true` and `false` show or hide the NocoBase geometry, as in earlier versions.
+   * The image behind the content: a path under `public/`, an `https://` URL or an inline image; `''` for none. The server
+   * defaults to no watermark. `true` and `false` show or hide the built-in geometry.
    */
   readonly watermark?: string | boolean;
 }

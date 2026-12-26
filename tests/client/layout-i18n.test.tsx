@@ -151,7 +151,13 @@ describe('shell translations', () => {
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
     const version = screen.getByText('v9.0.0');
-    expect(screen.getByText('Team Portal')).toBeVisible();
+    const footer = within(
+      version.closest<HTMLElement>('[data-slot=sidebar-footer]')!,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Team Portal home' }),
+    ).toHaveTextContent('Team Portal');
+    expect(footer.getByText('Team Portal')).toBeVisible();
     expect(version).toBeVisible();
     expect(
       screen.getByRole('link', {
@@ -162,7 +168,7 @@ describe('shell translations', () => {
     expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(screen.getByText('Team Portal')).toBeVisible();
+    expect(footer.getByText('Team Portal')).toBeVisible();
     expect(screen.getByText('v9.0.0')).toBeVisible();
     expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
     expect(
@@ -175,7 +181,7 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'パンくずリスト' }),
     ).toBeVisible();
-    expect(screen.getByText('Team Portal')).toBeVisible();
+    expect(footer.getByText('Team Portal')).toBeVisible();
     expect(screen.getByText('ビルドバージョン v9.0.0')).toBeVisible();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
