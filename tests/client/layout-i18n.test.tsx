@@ -24,6 +24,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -171,8 +172,18 @@ describe('shell translations', () => {
     expect(footer.getByText('Team Portal')).toBeVisible();
     expect(screen.getByText('v9.0.0')).toBeVisible();
     expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
+    const attribution = footer.getByRole('link', {
+      name: 'AI + NocoBase · 用 AI 开发业务系统，从 NocoBase 开始。',
+    });
+    expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
+    expect(attribution).toHaveClass(
+      'text-2xs',
+      'leading-tight',
+      'text-muted-foreground',
+    );
+    expect(within(attribution).getByText('AI + NocoBase')).toBeVisible();
     expect(
-      screen.getByText('用 AI 开发业务系统，从 NocoBase 开始。'),
+      within(attribution).getByText('用 AI 开发业务系统，从 NocoBase 开始。'),
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: '展开或收起导航' }),
@@ -1025,11 +1036,16 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
-    expect(
-      screen.getByRole('link', {
-        name: 'AI + NocoBase · Build with AI. Build on NocoBase.',
-      }),
-    ).toHaveAttribute('href', 'https://www.nocobase.com/');
+    const label = 'AI + NocoBase · Build with AI. Build on NocoBase.';
+    const attribution = screen.getByRole('link', { name: label });
+    expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
+    expect(attribution.querySelector('svg')).toBeVisible();
+    const user = userEvent.setup();
+    await user.hover(attribution);
+    const tooltip = await screen.findByText(label);
+    expect(tooltip).toHaveAttribute('data-slot', 'tooltip-content');
+    expect(tooltip).toBeVisible();
+    await user.unhover(attribution);
     expect(screen.queryByText('v9.0.0')).toBeNull();
     // In icon mode Back stays centered in the header without the compact brand mark, and search hides.
     const back = screen.getByRole('link', { name: 'Back' });

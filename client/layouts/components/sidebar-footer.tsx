@@ -69,16 +69,17 @@ export function AppSidebarFooter(): ReactElement | null {
       data-footer={compact ? 'compact' : 'default'}
       className='shrink-0 border-t border-sidebar-border px-4 text-xs'
     >
+      {/* Keep the full attribution visible while giving the app name and version priority. */}
       {!custom && (
         <a
           href={brandUrl}
           aria-label={label}
           target='_blank'
           rel='noopener noreferrer'
-          className='flex flex-col gap-1 hover:underline'
+          className='flex flex-col text-2xs leading-tight text-muted-foreground hover:underline'
         >
-          <span className='font-medium'>{brand}</span>
-          <span className='text-muted-foreground'>{slogan}</span>
+          <span>{brand}</span>
+          <span>{slogan}</span>
         </a>
       )}
       {custom ? (
