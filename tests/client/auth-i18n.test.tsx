@@ -69,6 +69,18 @@ function renderPage(value: I18nRuntime, page: ReactElement) {
   );
 }
 describe('authentication translations', () => {
+  it.each([LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage])(
+    'omits the sidebar attribution from %s',
+    async (Page) => {
+      const { container } = renderPage(await runtime(), <Page />);
+      expect(screen.getByRole('heading')).toBeVisible();
+      expect(container).not.toHaveTextContent('AI + NocoBase');
+      expect(
+        container.querySelector('a[href="https://www.nocobase.com/"]'),
+      ).toBeNull();
+    },
+  );
+
   it('shows translated success and stops offering a second reset', async () => {
     resetState.success = true;
     try {

@@ -142,8 +142,10 @@ async function setup(
   return runtime;
 }
 
+const attributionLabel = 'AI + NocoBase · Build reliable business systems';
+
 describe('shell translations', () => {
-  it('updates header, footer and accessible labels without remounting', async () => {
+  it('translates navigation while keeping only the English attribution in the footer', async () => {
     const runtime = await setup(<AppLayout routes={[overview]} />, '/', {
       app: { title: 'Team Portal' },
     });
@@ -151,43 +153,29 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
-    const version = screen.getByText('v9.0.0');
-    const footer = within(
-      version.closest<HTMLElement>('[data-slot=sidebar-footer]')!,
-    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
     expect(
       screen.getByRole('link', { name: 'Team Portal home' }),
     ).toHaveTextContent('Team Portal');
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(version).toBeVisible();
-    expect(
-      screen.getByRole('link', {
-        name: 'AI + NocoBase · Build with AI. Build on NocoBase.',
-      }),
-    ).toHaveAttribute('href', 'https://www.nocobase.com/');
-    act(() => version.parentElement?.focus());
-    expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
+    const checkAttribution = () => {
+      expect(footer.textContent).toBe(attributionLabel);
+      const link = within(footer).getByRole('link', { name: attributionLabel });
+      expect(link).toBeVisible();
+      expect(link).toHaveAttribute('href', 'https://www.nocobase.com/');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveClass(
+        'text-2xs',
+        'text-muted-foreground',
+        'whitespace-nowrap',
+      );
+      expect(link).not.toHaveClass('truncate');
+    };
+    checkAttribution();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(screen.getByText('v9.0.0')).toBeVisible();
-    expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
-    const attribution = footer.getByRole('link', {
-      name: 'AI + NocoBase · 用 AI 开发业务系统，从 NocoBase 开始。',
-    });
-    expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
-    expect(attribution).toHaveClass(
-      '-me-2',
-      'text-2xs',
-      'leading-tight',
-      'text-muted-foreground',
-    );
-    expect(within(attribution).getByText('AI + NocoBase')).toBeVisible();
-    const slogan = within(attribution).getByText(
-      '用 AI 开发业务系统，从 NocoBase 开始。',
-    );
-    expect(slogan).toBeVisible();
-    expect(slogan).toHaveClass('tracking-tight');
+    checkAttribution();
     expect(
       screen.getByRole('button', { name: '展开或收起导航' }),
     ).toHaveAttribute('title', '展开或收起导航');
@@ -195,8 +183,7 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'パンくずリスト' }),
     ).toBeVisible();
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(screen.getByText('ビルドバージョン v9.0.0')).toBeVisible();
+    checkAttribution();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
@@ -1039,13 +1026,14 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
-    const label = 'AI + NocoBase · Build with AI. Build on NocoBase.';
-    const attribution = screen.getByRole('link', { name: label });
+    const attribution = screen.getByRole('link', { name: attributionLabel });
+    expect(attribution).toHaveAttribute('target', '_blank');
+    expect(attribution.textContent).toBe('');
     expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
     expect(attribution.querySelector('svg')).toBeVisible();
     const user = userEvent.setup();
     await user.hover(attribution);
-    const tooltip = await screen.findByText(label);
+    const tooltip = await screen.findByText(attributionLabel);
     expect(tooltip).toHaveAttribute('data-slot', 'tooltip-content');
     expect(tooltip).toBeVisible();
     await user.unhover(attribution);
@@ -1311,17 +1299,16 @@ describe('configured shell', () => {
     },
   );
 
-  it('keeps the release version visible in the compact footer on settings pages', async () => {
+  it('keeps only the attribution in the compact footer on settings pages', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       layout: { sidebarFooter: 'compact' },
     });
     const settingsLink = screen.getByRole('link', { name: 'System settings' });
     expect(settingsLink.closest('.app-navigation')).not.toBeNull();
     fireEvent.click(settingsLink);
-    expect(
-      document.querySelector('[data-slot=sidebar-footer]'),
-    ).toHaveAttribute('data-footer', 'compact');
-    expect(screen.getByText('v9.0.0')).toBeVisible();
+    const footer = document.querySelector('[data-slot=sidebar-footer]');
+    expect(footer).toHaveAttribute('data-footer', 'compact');
+    expect(footer?.textContent).toBe(attributionLabel);
   });
 
   it('hides the footer when disabled', async () => {
@@ -1331,7 +1318,7 @@ describe('configured shell', () => {
     expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
   });
 
-  it('keeps the application name and version for a Community footer', async () => {
+  it('falls back to the attribution for a custom footer in Community', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       layout: {
         sidebarFooter: {
@@ -1346,7 +1333,7 @@ describe('configured shell', () => {
     )!;
     expect(footer).toHaveAttribute('data-footer', 'default');
     expect(footer).not.toHaveTextContent('Acme Cloud');
-    expect(within(footer).getByText('v9.0.0')).toBeVisible();
+    expect(footer.textContent).toBe(attributionLabel);
   });
 
   it('brands the sidebar with the configured logo and title, and draws its own watermark', async () => {

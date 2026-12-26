@@ -36,6 +36,8 @@ import { AppThemeProvider } from '../../client/theme/index.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const attributionLabel = 'AI + NocoBase · Build reliable business systems';
+
 /** The sidebar's entries; the header's breadcrumb names the current page as well. */
 const sidebar = (): HTMLElement =>
   document.querySelector<HTMLElement>('[data-slot=sidebar]') ?? document.body;
@@ -95,9 +97,11 @@ describe('application shell', () => {
       within(sidebar()).getByText('Team Portal', { selector: 'a span' }),
     ).toBeVisible();
     expect(
-      sidebar().querySelector('[data-slot=sidebar-footer]'),
-    ).toHaveTextContent('Team Portal');
-    expect(within(sidebar()).getByText('v9.0.0')).toBeVisible();
+      sidebar().querySelector('[data-slot=sidebar-footer]')?.textContent,
+    ).toBe(attributionLabel);
+    expect(
+      within(sidebar()).getByRole('link', { name: attributionLabel }),
+    ).toBeVisible();
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
@@ -227,7 +231,9 @@ describe('application shell', () => {
     expect(
       await screen.findByRole('button', { name: 'Expand navigation' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(within(sidebar).queryByText('v9.0.0')).not.toBeInTheDocument();
+    const icon = within(sidebar).getByRole('link', { name: attributionLabel });
+    expect(icon.querySelector('svg')).toBeVisible();
+    expect(icon.textContent).toBe('');
 
     // The edge rail switches the mode back.
     fireEvent.click(
@@ -239,7 +245,7 @@ describe('application shell', () => {
         'expanded',
       ),
     );
-    expect(within(sidebar).getByText('v9.0.0')).toBeVisible();
+    expect(within(sidebar).getByText(attributionLabel)).toBeVisible();
   });
 
   it('opens and closes the mobile navigation without changing the route', async () => {
@@ -266,9 +272,11 @@ describe('application shell', () => {
       within(drawer).getByText('Team Portal', { selector: 'a span' }),
     ).toBeVisible();
     expect(
-      drawer.querySelector('[data-slot=sidebar-footer]'),
-    ).toHaveTextContent('Team Portal');
-    expect(within(drawer).getByText('v9.0.0')).toBeVisible();
+      drawer.querySelector('[data-slot=sidebar-footer]')?.textContent,
+    ).toBe(attributionLabel);
+    expect(
+      within(drawer).getByRole('link', { name: attributionLabel }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(
@@ -283,6 +291,8 @@ describe('application shell', () => {
     ]);
 
     expect(await screen.findByText('Guest login page')).toBeVisible();
+    expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
+    expect(screen.queryByRole('link', { name: attributionLabel })).toBeNull();
     expect(
       screen.queryByRole('navigation', { name: 'Application navigation' }),
     ).not.toBeInTheDocument();

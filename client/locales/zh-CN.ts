@@ -10,7 +10,6 @@ const zhCN: AppResource = {
     overviewDescription: '这里将展示项目的关键数字和快捷入口。',
   },
   appUpdate: {
-    buildVersion: '构建版本 v{{version}}',
     unavailable: '系统正在更新，请稍候…',
     available: '新版本 v{{version}} 已上线，页面将自动刷新。',
     countdown_one: '新版本 v{{version}} 已上线，{{count}} 秒后自动刷新',

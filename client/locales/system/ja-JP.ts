@@ -1,3 +1,4 @@
+import { attribution } from './attribution.js';
 import settings from './settings-ja-JP.js';
 import type { SystemResource } from './en-US.js';
 import deviceApprovalJaJP from '#extensions/nocobase-device-approval/locales/ja-JP';
@@ -158,11 +159,7 @@ const systemJaJP: SystemResource = {
   'status.deniedPage': 'このページを表示する権限がありません。',
   'status.routeFailedDescription':
     '{{packageName}} のルート「{{label}}」を読み込めませんでした。',
-  shell: {
-    basedOnTemplate: '{{name}} テンプレート v{{version}} を使用',
-    brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'AI でつくる。NocoBase から始める。',
-  },
+  shell: { attribution },
   appearance: {
     title: 'テーマ',
     mode: '配色',

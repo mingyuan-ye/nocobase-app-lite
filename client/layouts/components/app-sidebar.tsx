@@ -140,7 +140,7 @@ export function AppSidebar({
       className={cn(
         'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
         // Align the back arrow's left edge (px-3 + pl-1) and the compact brand mark's right edge (px-3 + 1-unit inner inset)
-        // with the sidebar's 4-unit inset shared by PersonalSettingsIdentity and AppSidebarFooter.
+        // with the 4-unit inset of PersonalSettingsIdentity.
         headerSlot ? 'gap-1.5 px-3' : 'px-5',
         'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
       )}

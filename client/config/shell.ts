@@ -9,17 +9,14 @@ export interface SystemSettingsConfig {
   readonly enabled: boolean;
 }
 
-/** Custom text in place of the application name and version; `href` makes the title a link. */
+/** Custom text in place of the attribution; `href` makes the title a link. */
 export interface SidebarFooterText {
   readonly title: string;
   readonly subtitle?: string;
   readonly href?: string;
 }
 
-/**
- * Show the application name and version on two lines (default), on one line (compact), hide the footer
- * (false), or show custom text.
- */
+/** Both default and compact show the single-line attribution. */
 export type SidebarFooterConfig =
   'default' | 'compact' | false | SidebarFooterText;
 
