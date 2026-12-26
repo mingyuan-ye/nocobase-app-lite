@@ -24,6 +24,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -105,6 +106,7 @@ async function setup(
   initialEntry = '/',
   /** The `client` section of config.yml. */
   rawConfig: Record<string, unknown> = {},
+  publicApp: Record<string, string> = { version: '9.0.0' },
 ) {
   const sidebarPreference = createAppSidebarPreferenceStore('/test-app');
   vi.stubGlobal('matchMedia', () => ({
@@ -123,7 +125,7 @@ async function setup(
   const app = {
     config: createAppClientConfig({
       rawConfig,
-      rawPublicConfig: { app: { version: '9.0.0' } },
+      rawPublicConfig: { app: publicApp },
     }),
     runtime: {},
   } as unknown as ClientApplication;
@@ -141,8 +143,61 @@ async function setup(
   return runtime;
 }
 
+const attributionLabel = 'AI + NocoBase Build reliable business systems';
+
 describe('shell translations', () => {
-  it('updates header, footer and accessible labels without remounting', async () => {
+  it('shows the actual preview commit when the deployment has no release', async () => {
+    const runtime = await setup(
+      <AppLayout routes={[overview]} />,
+      '/',
+      {
+        app: { title: 'Team Portal' },
+      },
+      { commit: '0123456789abcdef' },
+    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    expect(
+      within(footer).getByText('Team Portal').nextElementSibling,
+    ).toHaveTextContent('Preview · 0123456');
+    await act(() => runtime.changeLanguage('zh-CN'));
+    expect(within(footer).getByText('预览 · 0123456')).toHaveClass(
+      'text-muted-foreground',
+    );
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(within(footer).getByText('プレビュー · 0123456')).toBeVisible();
+  });
+
+  it('keeps the application name and release below the attribution with a localized version tooltip', async () => {
+    const runtime = await setup(
+      <AppLayout routes={[overview]} />,
+      '/',
+      {
+        app: { title: 'Team Portal' },
+      },
+      { version: 'v9.0.0', commit: '0123456' },
+    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    const name = within(footer).getByText('Team Portal');
+    const version = within(footer).getByText('v9.0.0');
+    expect(footer).toHaveClass('px-4', 'text-xs');
+    expect(footer.firstElementChild).toHaveTextContent(attributionLabel);
+    expect(name).toHaveClass('font-medium');
+    expect(version).toHaveClass('text-muted-foreground');
+    expect(name.nextElementSibling).toBe(version);
+    expect(version.parentElement).toHaveClass('flex-col', 'items-start');
+    act(() => version.parentElement?.focus());
+    expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
+    await act(() => runtime.changeLanguage('zh-CN'));
+    expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(screen.getByText('ビルドバージョン v9.0.0')).toBeVisible();
+  });
+
+  it('omits the template credit and keeps the English attribution when switching languages', async () => {
     const runtime = await setup(<AppLayout routes={[overview]} />, '/', {
       app: { title: 'Team Portal' },
     });
@@ -150,30 +205,36 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
-    const version = screen.getByText('v9.0.0');
-    const footer = within(
-      version.closest<HTMLElement>('[data-slot=sidebar-footer]')!,
-    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
     expect(
       screen.getByRole('link', { name: 'Team Portal home' }),
     ).toHaveTextContent('Team Portal');
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(version).toBeVisible();
-    expect(
-      screen.getByRole('link', {
-        name: 'AI + NocoBase · Build with AI. Build on NocoBase.',
-      }),
-    ).toHaveAttribute('href', 'https://www.nocobase.com/');
-    act(() => version.parentElement?.focus());
-    expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
+    const checkAttribution = () => {
+      expect(footer).not.toHaveTextContent(
+        /Default|template|基于.*模板|テンプレート/i,
+      );
+      const link = within(footer).getByRole('link', { name: attributionLabel });
+      expect(link).toBeVisible();
+      expect(link).toHaveAttribute('href', 'https://www.nocobase.com/');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link.textContent?.split('\n')).toEqual([
+        'AI + NocoBase',
+        'Build reliable business systems',
+      ]);
+      expect(link).toHaveClass(
+        'text-attribution',
+        'leading-tight',
+        'text-muted-foreground',
+        'whitespace-pre',
+      );
+      expect(link).not.toHaveClass('truncate');
+    };
+    checkAttribution();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(screen.getByText('v9.0.0')).toBeVisible();
-    expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
-    expect(
-      screen.getByText('用 AI 开发业务系统，从 NocoBase 开始。'),
-    ).toBeVisible();
+    checkAttribution();
     expect(
       screen.getByRole('button', { name: '展开或收起导航' }),
     ).toHaveAttribute('title', '展开或收起导航');
@@ -181,8 +242,7 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'パンくずリスト' }),
     ).toBeVisible();
-    expect(footer.getByText('Team Portal')).toBeVisible();
-    expect(screen.getByText('ビルドバージョン v9.0.0')).toBeVisible();
+    checkAttribution();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
@@ -1025,11 +1085,17 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
-    expect(
-      screen.getByRole('link', {
-        name: 'AI + NocoBase · Build with AI. Build on NocoBase.',
-      }),
-    ).toHaveAttribute('href', 'https://www.nocobase.com/');
+    const attribution = screen.getByRole('link', { name: attributionLabel });
+    expect(attribution).toHaveAttribute('target', '_blank');
+    expect(attribution.textContent).toBe('');
+    expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
+    expect(attribution.querySelector('svg')).toBeVisible();
+    const user = userEvent.setup();
+    await user.hover(attribution);
+    const tooltip = await screen.findByText(attributionLabel);
+    expect(tooltip).toHaveAttribute('data-slot', 'tooltip-content');
+    expect(tooltip).toBeVisible();
+    await user.unhover(attribution);
     expect(screen.queryByText('v9.0.0')).toBeNull();
     // In icon mode Back stays centered in the header without the compact brand mark, and search hides.
     const back = screen.getByRole('link', { name: 'Back' });
@@ -1292,17 +1358,21 @@ describe('configured shell', () => {
     },
   );
 
-  it('keeps the release version visible in the compact footer on settings pages', async () => {
+  it('keeps the brand and version side by side in the compact settings footer', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       layout: { sidebarFooter: 'compact' },
     });
     const settingsLink = screen.getByRole('link', { name: 'System settings' });
     expect(settingsLink.closest('.app-navigation')).not.toBeNull();
     fireEvent.click(settingsLink);
-    expect(
-      document.querySelector('[data-slot=sidebar-footer]'),
-    ).toHaveAttribute('data-footer', 'compact');
-    expect(screen.getByText('v9.0.0')).toBeVisible();
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    expect(footer).toHaveAttribute('data-footer', 'compact');
+    expect(within(footer).getByText(attributionLabel)).toBeVisible();
+    const name = within(footer).getByText(brand.name);
+    expect(name.parentElement).toHaveClass('items-center', 'justify-between');
+    expect(name.nextElementSibling).toHaveTextContent('v9.0.0');
   });
 
   it('hides the footer when disabled', async () => {
@@ -1312,7 +1382,7 @@ describe('configured shell', () => {
     expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
   });
 
-  it('keeps the application name and version for a Community footer', async () => {
+  it('falls back to the attribution for a custom footer in Community', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       layout: {
         sidebarFooter: {
@@ -1327,6 +1397,8 @@ describe('configured shell', () => {
     )!;
     expect(footer).toHaveAttribute('data-footer', 'default');
     expect(footer).not.toHaveTextContent('Acme Cloud');
+    expect(within(footer).getByText(attributionLabel)).toBeVisible();
+    expect(within(footer).getByText(brand.name)).toBeVisible();
     expect(within(footer).getByText('v9.0.0')).toBeVisible();
   });
 

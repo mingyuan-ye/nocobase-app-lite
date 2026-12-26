@@ -1,0 +1,32 @@
+diff --git a/dist/spa/provider.js b/dist/spa/provider.js
+index 716bcf8eb62dd3b487fe202dbd5d82daf30ef1d9..e7caddc672118a36ce7fe4afd558264613b930e8 100644
+--- a/dist/spa/provider.js
++++ b/dist/spa/provider.js
+@@ -69,7 +69,7 @@ function createClientConfig(configured, runtime) {
+ /**
+  * What sections publish through `public`, plus what the runtime itself publishes. The browser starts in the same
+  * `i18n.defaultLocale` the server does, rather than a separate client-side copy that could disagree with it, and shows
+- * the application's `displayName` and `version` from its own `package.json` rather than values baked in at build time.
++ * the application's display name. Only the deployment can supply app.version.
+  */
+ function createPublicConfig(published, defaultLocale, appPackage, uploadLimits) {
+     // Project named disks to numeric limits only; never serialize storage configuration.
+@@ -88,16 +88,13 @@ function createPublicConfig(published, defaultLocale, appPackage, uploadLimits)
+             ...withDrive,
+             i18n: { ...readConfigSection(published.i18n), defaultLocale },
+         };
+-    if (!appPackage.displayName && !appPackage.version)
++    if (!appPackage.displayName)
+         return withLocale;
+     return {
+         ...withLocale,
+         app: {
+             ...readConfigSection(withLocale.app),
+-            ...(appPackage.displayName
+-                ? { displayName: appPackage.displayName }
+-                : {}),
+-            ...(appPackage.version ? { version: appPackage.version } : {}),
++            displayName: appPackage.displayName,
+         },
+     };
+ }

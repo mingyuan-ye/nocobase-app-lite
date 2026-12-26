@@ -1,3 +1,4 @@
+import { attribution } from './attribution.js';
 import settings from './settings-en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 import deviceApprovalEnUS from '#extensions/nocobase-device-approval/locales/en-US';
@@ -159,11 +160,7 @@ const systemEnUS = {
   'status.deniedPage': 'You do not have permission to access this page.',
   'status.routeFailedDescription':
     'Route {{label}} from {{packageName}} could not be loaded.',
-  shell: {
-    basedOnTemplate: 'Based on the {{name}} template v{{version}}',
-    brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Build with AI. Build on NocoBase.',
-  },
+  shell: { attribution },
   appearance: {
     title: 'Theme',
     mode: 'Color scheme',

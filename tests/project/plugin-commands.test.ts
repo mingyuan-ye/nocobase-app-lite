@@ -36,13 +36,20 @@ const scripts = appPackage.scripts ?? {};
  * the `nocobase` bin without a script, so a script alias would only be a second name to keep in step.
  */
 const LIFECYCLE_SCRIPTS: Readonly<Record<string, string>> = {
-  postinstall: 'nocobase skills sync',
+  postinstall: 'nocobase skills sync && node scripts/source-version.mjs',
   dev: 'nocobase dev',
   build: 'node scripts/build.mjs',
   start: 'nocobase start',
 };
 
 describe('application scripts', () => {
+  it('ships the install hook that captures the original package version', () => {
+    expect(appPackage.files).toContain('scripts/source-version.mjs');
+    expect(existsSync(path.join(appRoot, 'scripts/source-version.mjs'))).toBe(
+      true,
+    );
+  });
+
   it.each(Object.entries(LIFECYCLE_SCRIPTS))('exposes %s', (name, command) => {
     expect(scripts[name]).toBe(command);
   });

@@ -1,3 +1,4 @@
+import { attribution } from './attribution.js';
 import settings from './settings-zh-CN.js';
 import type { SystemResource } from './en-US.js';
 import deviceApprovalZhCN from '#extensions/nocobase-device-approval/locales/zh-CN';
@@ -148,11 +149,7 @@ const systemZhCN: SystemResource = {
   'status.deniedPage': '你没有访问此页面的权限。',
   'status.routeFailedDescription':
     '无法加载 {{packageName}} 的路由 {{label}}。',
-  shell: {
-    basedOnTemplate: '基于 {{name}} 模板 v{{version}}',
-    brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: '用 AI 开发业务系统，从 NocoBase 开始。',
-  },
+  shell: { attribution },
   appearance: {
     title: '主题',
     mode: '色彩模式',
