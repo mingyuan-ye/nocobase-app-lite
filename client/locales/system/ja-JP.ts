@@ -91,8 +91,6 @@ const systemJaJP: SystemResource = {
       '現在の権限ではこのフォームを送信できません。入力内容は残っています。',
   },
   'auth.welcome': 'おかえりなさい',
-  'auth.loginDescription':
-    'ユーザー名またはメールアドレスとパスワードでサインインしてください。',
   'auth.registerTitle': 'アカウントを作成',
   'auth.registerDescription': 'アカウントを作成して利用を始めましょう。',
   'auth.registrationAccepted': '登録を受け付けました',
@@ -139,23 +137,6 @@ const systemJaJP: SystemResource = {
   'auth.methods': 'サインイン方法',
   'auth.or': 'または次の方法で続ける',
   'auth.continueWith': '{provider} で続ける',
-  'auth.about': 'このアプリケーションについて',
-  'auth.platform': 'NocoBase 3',
-  'auth.marketingTitleFirst': 'AI でつくる。',
-  'auth.marketingTitleSecond': 'NocoBase から始める。',
-  'auth.marketingDescription':
-    'AI で業務システムを開発するための、オープンソースの基盤です。',
-  'auth.frontend': 'すぐに使える',
-  'auth.frontendDescription':
-    '企業向けの機能一式と管理画面を、初日から利用できます。',
-  'auth.foundation': 'エージェントが扱いやすい',
-  'auth.foundationDescription':
-    '統一されたプロジェクト構成、API 仕様、CLI、エージェント用スキルにより、コーディングエージェントが組み込み機能を確実に呼び出せます。',
-  'auth.extensible': '拡張しやすい',
-  'auth.extensibleDescription':
-    '設定、拡張ポイント、プラグイン、必要な部分だけのソースコードの取り出しで、自由にカスタマイズできます。',
-  'auth.marketingFooter':
-    'AI はコードをすばやく書けます。それでも、信頼できる業務システムを毎回ゼロからつくる必要はありません。',
   'status.loading': '読み込み中',
   'status.refreshing': '再読み込み中',
   'status.loadingPage': 'ページを読み込み中',

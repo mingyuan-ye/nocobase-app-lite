@@ -1,6 +1,7 @@
 import { createAppViteConfig } from '@nocobase/dev-config/vite/app';
 import { loadAppVitePlugins } from '@nocobase/dev-config/vite/plugins';
 import path from 'path';
+import brand from './branding/brand.json' with { type: 'json' };
 import {
   createDevClientConfigPlugin,
   createDevProxy,
@@ -31,6 +32,25 @@ export default createAppViteConfig(async (environment) => {
     root: __dirname,
     ...(command === 'build' ? { base: env.CDN_BASE_URL?.trim() || './' } : {}),
     plugins: [
+      {
+        name: 'application-branding',
+        transformIndexHtml(html) {
+          if (!/^#[0-9a-f]{6}$/iu.test(brand.themeColor))
+            throw new Error('Expected themeColor in #RRGGBB format');
+          const values: Record<string, string> = {
+            __BRAND_NAME__: brand.name,
+            __BRAND_SUBTITLE__: brand.subtitle,
+            __BRAND_COLOR__: brand.themeColor,
+          };
+          return html.replace(/__BRAND_(?:NAME|SUBTITLE|COLOR)__/gu, (key) =>
+            values[key]
+              .replaceAll('&', '&amp;')
+              .replaceAll('"', '&quot;')
+              .replaceAll('<', '&lt;')
+              .replaceAll('>', '&gt;'),
+          );
+        },
+      },
       ...(await loadAppVitePlugins({ appRoot: __dirname, environment })),
       ...(devClientConfig ? [devClientConfig] : []),
     ],

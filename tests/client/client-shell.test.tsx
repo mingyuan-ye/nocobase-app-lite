@@ -91,7 +91,12 @@ describe('application shell', () => {
     expect(
       screen.queryByRole('link', { name: 'Settings' }),
     ).not.toBeInTheDocument();
-    expect(within(sidebar()).getByText('Team Portal')).toBeVisible();
+    expect(
+      within(sidebar()).getByText('Team Portal', { selector: 'a span' }),
+    ).toBeVisible();
+    expect(
+      sidebar().querySelector('[data-slot=sidebar-footer]'),
+    ).toHaveTextContent('Team Portal');
     expect(within(sidebar()).getByText('v9.0.0')).toBeVisible();
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
@@ -257,7 +262,12 @@ describe('application shell', () => {
       name: 'Application navigation',
     });
     expect(drawer).toBeVisible();
-    expect(within(drawer).getByText('Team Portal')).toBeVisible();
+    expect(
+      within(drawer).getByText('Team Portal', { selector: 'a span' }),
+    ).toBeVisible();
+    expect(
+      drawer.querySelector('[data-slot=sidebar-footer]'),
+    ).toHaveTextContent('Team Portal');
     expect(within(drawer).getByText('v9.0.0')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>

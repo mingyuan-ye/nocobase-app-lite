@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { defineAppConfig } from '@nocobase/app-server/config';
 import {
   allowsCustomSidebarFooter,
@@ -89,7 +90,7 @@ const fields = {
     // Earlier versions stored a switch here, which config.yml may still hold; the page writes an image or '' over it.
     types: ['string', 'boolean'],
     description:
-      'Background watermark path, HTTP(S) URL or inline image; empty for none. Left out, the NocoBase watermark.',
+      'Background watermark path, HTTP(S) URL or inline image; empty for none. Defaults to no watermark.',
   },
   'personalSettings.openMode': {
     type: 'string',
@@ -157,7 +158,10 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const customFooter = allowsCustomSidebarFooter(edition);
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
-    defaults: { personalSettings: { openMode: 'page' } },
+    defaults: {
+      app: { title: brand.name, watermark: '' },
+      personalSettings: { openMode: 'page' },
+    },
     fields: declared,
     writable: Object.keys(declared),
     apply: Object.fromEntries(

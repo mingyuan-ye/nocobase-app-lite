@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 
 // Shared preference helpers for normal client startup and the React provider.
@@ -21,9 +22,9 @@ export function readThemePreference(key: string): string | null {
   }
 }
 
-// The browser's own toolbar color on phones: the brand blue in light mode, the page background in dark mode
+// The browser's own toolbar color on phones: the brand color in light mode, the page background in dark mode
 // (`--background`, oklch(0.13 0 0)), so the toolbar never stays bright over a dark page.
-const THEME_COLORS = { light: '#002ad1', dark: '#070707' } as const;
+const THEME_COLORS = { light: brand.themeColor, dark: '#070707' } as const;
 
 /** Points `<meta name="theme-color">` at the mode actually shown. */
 export function applyThemeColor(resolved: 'light' | 'dark'): void {

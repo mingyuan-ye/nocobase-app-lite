@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import {
   hide,
   item,
@@ -647,7 +648,7 @@ describe('route sidebar', () => {
     });
     const back = () =>
       screen.getByRole('link', { name: 'Return to workspace' });
-    const home = screen.getByRole('link', { name: 'NocoBase home' });
+    const home = screen.getByRole('link', { name: brand.name + ' home' });
     for (const link of [back(), home]) {
       await user.hover(link);
       act(() => link.focus());
@@ -677,7 +678,7 @@ describe('route sidebar', () => {
 
   it.each([
     ['Back', '/orders'],
-    ['NocoBase home', '/'],
+    [brand.name + ' home', '/'],
   ])(
     'asks before %s in the sidebar header leaves a page with unsaved changes',
     async (name, destination) => {

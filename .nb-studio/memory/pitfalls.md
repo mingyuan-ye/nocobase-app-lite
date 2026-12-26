@@ -1,9 +1,15 @@
 ---
 name: Verified pitfalls
-description: Diagnose an empty changed-test selection or a new project that still identifies itself as the template.
+description: Diagnose static files returning HTML in deployment, empty test selections or a stale template name.
 type: feedback
-modified: 2026-12-13
+modified: 2026-12-25
 ---
+
+## A static URL returns HTTP 200 with the application HTML
+
+**Why:** Vite serves files from the root of `public/` in development. The deployed application can instead treat a root-level manifest request as client navigation and return the SPA shell. A successful status alone misses this.
+
+**How to apply:** Put browser assets under `public/assets/` and resolve relative URLs from their actual location. Check the content type and parse the response from the built application under its mount path. For a manifest, resolve its start URL and icons against the manifest URL.
 
 ## Documentation edits can select zero tests
 

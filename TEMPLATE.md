@@ -23,7 +23,7 @@
 
 ## 项目首页
 
-侧栏「首页」是登录后的默认落地页。模板首页显示应用标题（`client.app.title`）和项目概览占位区。业务项目应按实际需求将占位区替换为本项目的关键数字和快捷入口，避免在业务首页恢复官方介绍页。
+侧栏「首页」是登录后的默认落地页。模板首页显示应用标题（默认取自 `branding/brand.json`，可用 `client.app.title` 覆盖）和项目概览占位区。业务项目应按实际需求将占位区替换为本项目的关键数字和快捷入口，避免在业务首页恢复官方介绍页。
 
 ## 设置菜单
 
@@ -35,7 +35,7 @@
 
 ## 应用版本与生产更新
 
-展开侧栏后，默认在 NocoBase 品牌链接下方依次显示配置中的应用名称（`client.app.title`）和 `v<版本号>`。悬停或键盘聚焦可查看构建版本。收起桌面侧栏后仅保留品牌图标，悬停或聚焦可查看品牌提示。社区版沿用应用名称与版本，专业版和企业版可自定义页脚文字。发版流程在构建时把待发布版本号写入应用的 `package.json`，服务端在页面启动时提供该版本。
+展开侧栏后，默认在 NocoBase 品牌链接下方依次显示配置中的应用名称（默认取自 `branding/brand.json`，可用 `client.app.title` 覆盖）和 `v<版本号>`。悬停或键盘聚焦可查看构建版本。收起桌面侧栏后仅保留品牌图标，悬停或聚焦可查看品牌提示。社区版沿用应用名称与版本，专业版和企业版可自定义页脚文字。发版流程在构建时把待发布版本号写入应用的 `package.json`，服务端在页面启动时提供该版本。
 
 生产页面每 60 秒查询运行版本，标签页恢复可见或窗口重新获得焦点时也会立即查询。版本接口无需登录，响应禁止缓存。查询失败时，页面顶部显示「系统正在更新，请稍候…」。查到当前版本后提示自动消失，查到不同版本后显示 30 秒倒计时，也可以点击「立即刷新」。刷新保留当前页面路径、参数和锚点，并重新请求页面以加载新构建。倒计时结束会强制刷新，未保存的页面编辑会丢失。
 
@@ -89,7 +89,7 @@ pnpm nocobase skills sync
 ```text
 用 https://github.com/mingyuan-ye/nocobase-app-lite.git 中版本号最大的 vX.Y.Z 标签初始化当前 Studio 项目。先用 git ls-remote --tags 列出标签并选定版本号最大的一个，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
 
-把 package.json 的 name 改为符合 npm 命名规则的新项目名，并把以下两处模板包名 nocobase-app-lite 改为同一个新项目名：client/runtime.ts 中的 packageName，client/service-provider.ts 中的 name（形如 `<新项目名>/client`）。改完后确认 client、server、database、cli 目录下不再出现 nocobase-app-lite。把 displayName、config.example.yml 中的 client.app.title 和 client/config/app.ts 中的默认 title 改为 Studio 新项目的显示名称。运行 pnpm install 生成或更新 pnpm-lock.yaml，再运行 pnpm test 并确认全部通过（tests/project/template-package-name.test.ts 会检查上述改名），保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
+把 package.json 的 name 改为符合 npm 命名规则的新项目名，并把以下两处模板包名 nocobase-app-lite 改为同一个新项目名：client/runtime.ts 中的 packageName，client/service-provider.ts 中的 name（形如 `<新项目名>/client`）。改完后确认 client、server、database、cli 目录下不再出现 nocobase-app-lite。把 displayName 和 branding/brand.json 中的 name 改为 Studio 新项目的显示名称。按 README.MD 的「设置项目品牌」替换品牌素材。运行 pnpm install 生成或更新 pnpm-lock.yaml，运行 pnpm branding 导出图标和清单，再运行 pnpm test 并确认全部通过（tests/project/template-package-name.test.ts 会检查上述改名），保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
 ```
 
 ## 版本记录

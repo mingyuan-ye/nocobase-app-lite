@@ -93,7 +93,6 @@ const systemEnUS = {
       'You cannot submit this form with your current access. Your input has been kept.',
   },
   'auth.welcome': 'Welcome back',
-  'auth.loginDescription': 'Sign in with your username or email and password.',
   'auth.registerTitle': 'Create an account',
   'auth.registerDescription': 'Create an account to get started.',
   'auth.registrationAccepted': 'Registration request submitted',
@@ -139,23 +138,6 @@ const systemEnUS = {
   'auth.methods': 'Sign-in methods',
   'auth.or': 'Or continue with',
   'auth.continueWith': 'Continue with {provider}',
-  'auth.about': 'About this application',
-  'auth.platform': 'NocoBase 3',
-  'auth.marketingTitleFirst': 'Build with AI.',
-  'auth.marketingTitleSecond': 'Build on NocoBase.',
-  'auth.marketingDescription':
-    'The open-source foundation for building business software with AI.',
-  'auth.frontend': 'Ready out of the box',
-  'auth.frontendDescription':
-    'Complete enterprise modules and visual management interfaces from day one.',
-  'auth.foundation': 'Agent-friendly',
-  'auth.foundationDescription':
-    'A unified project structure, API contracts, CLI, and agent skills so coding agents call built-in capabilities reliably.',
-  'auth.extensible': 'Extensible',
-  'auth.extensibleDescription':
-    'Customize through configuration, extension points, plugins, or ejecting individual source units.',
-  'auth.marketingFooter':
-    "AI writes code fast. Reliable business software shouldn't be built from scratch every time.",
   'status.loading': 'Loading',
   'status.refreshing': 'Refreshing',
   'status.loadingPage': 'Loading page',

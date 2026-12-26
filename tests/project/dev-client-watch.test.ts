@@ -3,6 +3,7 @@ import {
   mkdir,
   mkdtemp,
   realpath,
+  readFile,
   rm,
   symlink,
   writeFile,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import brand from '../../branding/brand.json' with { type: 'json' };
 
 const appRoot = path.resolve(import.meta.dirname, '../..');
 let workspace: string | undefined;
@@ -49,7 +51,12 @@ describe('development client file watching', () => {
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, 'export const value = 1;\n');
     }
-    for (const file of ['vite.config.ts', 'package.json']) {
+    await mkdir(path.join(root, 'branding'));
+    for (const file of [
+      'vite.config.ts',
+      'package.json',
+      'branding/brand.json',
+    ]) {
       await copyFile(path.join(appRoot, file), path.join(root, file));
     }
     await symlink(
@@ -78,9 +85,15 @@ describe('development client file watching', () => {
     });
     const html = await server.transformIndexHtml(
       '/main/',
-      '<!doctype html><html><head></head><body></body></html>',
+      await readFile(path.join(appRoot, 'index.html'), 'utf8'),
     );
     expect(html).not.toContain('agent-annotations');
+    expect(html).not.toContain('__BRAND_');
+    expect(html).toContain(
+      'name="theme-color" content="' + brand.themeColor + '"',
+    );
+    expect(html).toContain('href="/main/assets/manifest.json"');
+    expect(html).toContain('href="/main/assets/favicon.svg"');
 
     const watcher = server.watcher;
     const changes: string[] = [];

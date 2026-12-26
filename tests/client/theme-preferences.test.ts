@@ -1,3 +1,4 @@
+import brand from '../../branding/brand.json' with { type: 'json' };
 import {
   afterEach,
   beforeEach,
@@ -65,14 +66,14 @@ describe('application appearance storage', () => {
     );
     expect(document.documentElement).toHaveAttribute('data-theme', 'default');
     expect(document.documentElement).toHaveClass('light');
-    expect(themeColor.content).toBe('#002ad1');
+    expect(themeColor.content).toBe(brand.themeColor);
     initializeTheme(
       '/erp/',
       themePresets.map(({ id }) => id),
     );
     expect(document.documentElement).toHaveAttribute('data-theme', 'compact');
     expect(document.documentElement).toHaveClass('dark');
-    // The phone's toolbar follows the dark page instead of staying brand blue.
+    // The phone's toolbar follows the dark page instead of staying brand color.
     expect(themeColor.content).toBe('#070707');
   });
 

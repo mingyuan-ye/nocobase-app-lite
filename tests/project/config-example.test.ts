@@ -125,6 +125,7 @@ describe('config.example.yml', () => {
     );
     await active.loadAll();
     expect(active.get('i18n.defaultLocale')).toBe('zh-CN');
+    expect(active.get('client.app.title')).toBeUndefined();
     expect(active.get('client.app.defaultColorScheme')).toBe('light');
     expect(active.get('auth.emailAndPassword.disableSignUp')).toBe(true);
     expect(active.get('database.connections.main.dialect')).toBe('postgres');

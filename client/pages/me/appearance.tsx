@@ -268,19 +268,19 @@ function ChoiceCard({
 }
 
 // The color mode pictures show each mode whatever mode the page is in, so their colors are fixed rather than tokens:
-// the light and dark backgrounds, surfaces, lines and brand blues of the template's presets.
+// the light and dark backgrounds, surfaces, lines and brand colors of the template's presets.
 const MODE_PANES = {
   light: {
     ground: 'bg-[#fafafa]',
     surface: 'border-[#e4e4e7] bg-white',
     line: 'bg-[#e4e4e7]',
-    brand: 'bg-[#002ad1]',
+    brand: 'bg-(--brand-color)',
   },
   dark: {
     ground: 'bg-[#1c1c1e]',
     surface: 'border-white/10 bg-[#27272a]',
     line: 'bg-[#3f3f46]',
-    brand: 'bg-[#8ca9ff]',
+    brand: 'bg-(--brand-dark)',
   },
 } as const;
 

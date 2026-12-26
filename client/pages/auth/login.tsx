@@ -1,3 +1,4 @@
+import brand from '../../../branding/brand.json' with { type: 'json' };
 import {
   useAuthenticatorSignInButtons,
   useAuthenticatorSignInMethods,
@@ -62,7 +63,7 @@ export default function LoginPage(): ReactElement {
   return (
     <AuthPage
       className='auth-login-page'
-      description={t('auth.loginDescription')}
+      description={brand.subtitle}
       title={t('auth.welcome')}
     >
       <AuthMethods
