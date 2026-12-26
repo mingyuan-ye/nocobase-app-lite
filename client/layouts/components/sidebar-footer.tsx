@@ -1,3 +1,4 @@
+import { useClientApplication } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -12,42 +13,19 @@ import {
 } from '#components/ui/tooltip';
 
 export function AppSidebarFooter(): ReactElement | null {
+  const { config } = useClientApplication();
   const { t } = useTranslation();
   const { isMobile, state } = useSidebar();
-  const { sidebarFooter } = useShellConfig();
+  const { brand, sidebarFooter } = useShellConfig();
   if (sidebarFooter === false) return null;
 
-  const collapsed = state === 'collapsed' && !isMobile;
-  if (typeof sidebarFooter === 'object') {
-    if (collapsed) return null;
-    const { href, title, subtitle } = sidebarFooter;
-    return (
-      <SidebarFooter
-        data-footer='default'
-        className='shrink-0 border-t border-sidebar-border px-4 text-xs'
-      >
-        {href ? (
-          <a
-            className='truncate font-medium hover:underline'
-            href={href}
-            target='_blank'
-            rel='noopener noreferrer'
-          >
-            {title}
-          </a>
-        ) : (
-          <span className='truncate font-medium'>{title}</span>
-        )}
-        {subtitle && (
-          <span className='truncate text-muted-foreground'>{subtitle}</span>
-        )}
-      </SidebarFooter>
-    );
-  }
+  const custom = typeof sidebarFooter === 'object' ? sidebarFooter : undefined;
+  const compact = sidebarFooter === 'compact';
 
   const label = t('shell.attribution', { defaultValue: attribution });
   const brandUrl = 'https://www.nocobase.com/';
-  if (collapsed) {
+  if (state === 'collapsed' && !isMobile) {
+    if (custom) return null;
     return (
       <SidebarFooter className='shrink-0 items-center p-1'>
         <Tooltip>
@@ -73,17 +51,67 @@ export function AppSidebarFooter(): ReactElement | null {
     );
   }
 
+  const title = custom?.title ?? brand.title;
+  const version = config.public.get('app.version')?.trim();
+  const name = custom?.href ? (
+    <a
+      className='truncate font-medium hover:underline'
+      href={custom.href}
+      target='_blank'
+      rel='noopener noreferrer'
+    >
+      {title}
+    </a>
+  ) : (
+    <span className='truncate font-medium'>{title}</span>
+  );
+
   return (
-    <SidebarFooter data-footer={sidebarFooter} className='shrink-0 p-0'>
-      <a
-        href={brandUrl}
-        target='_blank'
-        rel='noopener noreferrer'
-        lang='en'
-        className='py-1 text-center font-attribution text-2xs leading-tight tracking-tight whitespace-nowrap text-muted-foreground hover:underline'
-      >
-        {label}
-      </a>
+    <SidebarFooter
+      data-footer={compact ? 'compact' : 'default'}
+      className='shrink-0 border-t border-sidebar-border px-4 text-xs'
+    >
+      {/* The attribution uses the full sidebar width while the app details keep their inset. */}
+      {!custom && (
+        <a
+          href={brandUrl}
+          target='_blank'
+          rel='noopener noreferrer'
+          lang='en'
+          className='-mx-4 text-center font-attribution text-2xs leading-tight tracking-tight whitespace-nowrap text-muted-foreground hover:underline'
+        >
+          {label}
+        </a>
+      )}
+      {custom ? (
+        <>
+          {name}
+          {custom.subtitle && (
+            <span className='truncate text-muted-foreground'>
+              {custom.subtitle}
+            </span>
+          )}
+        </>
+      ) : version ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div
+                tabIndex={0}
+                className={`flex min-w-0 gap-1 rounded-sm text-start outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>span]:max-w-full ${compact ? 'items-center justify-between' : 'flex-col items-start'}`}
+              />
+            }
+          >
+            {name}
+            <span className='break-all text-muted-foreground'>v{version}</span>
+          </TooltipTrigger>
+          <TooltipContent side='right'>
+            {t('appUpdate.buildVersion', { version })}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        name
+      )}
     </SidebarFooter>
   );
 }

@@ -96,12 +96,12 @@ describe('application shell', () => {
     expect(
       within(sidebar()).getByText('Team Portal', { selector: 'a span' }),
     ).toBeVisible();
-    expect(
-      sidebar().querySelector('[data-slot=sidebar-footer]')?.textContent,
-    ).toBe(attributionLabel);
-    expect(
-      within(sidebar()).getByRole('link', { name: attributionLabel }),
-    ).toBeVisible();
+    const footer = within(
+      sidebar().querySelector<HTMLElement>('[data-slot=sidebar-footer]')!,
+    );
+    expect(footer.getByText('Team Portal')).toBeVisible();
+    expect(footer.getByText('v9.0.0')).toBeVisible();
+    expect(footer.getByRole('link', { name: attributionLabel })).toBeVisible();
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
@@ -234,6 +234,9 @@ describe('application shell', () => {
     const icon = within(sidebar).getByRole('link', { name: attributionLabel });
     expect(icon.querySelector('svg')).toBeVisible();
     expect(icon.textContent).toBe('');
+    expect(
+      sidebar.querySelector('[data-slot=sidebar-footer]')?.textContent,
+    ).toBe('');
 
     // The edge rail switches the mode back.
     fireEvent.click(
@@ -246,6 +249,7 @@ describe('application shell', () => {
       ),
     );
     expect(within(sidebar).getByText(attributionLabel)).toBeVisible();
+    expect(within(sidebar).getByText('v9.0.0')).toBeVisible();
   });
 
   it('opens and closes the mobile navigation without changing the route', async () => {
@@ -271,12 +275,12 @@ describe('application shell', () => {
     expect(
       within(drawer).getByText('Team Portal', { selector: 'a span' }),
     ).toBeVisible();
-    expect(
-      drawer.querySelector('[data-slot=sidebar-footer]')?.textContent,
-    ).toBe(attributionLabel);
-    expect(
-      within(drawer).getByRole('link', { name: attributionLabel }),
-    ).toBeVisible();
+    const footer = within(
+      drawer.querySelector<HTMLElement>('[data-slot=sidebar-footer]')!,
+    );
+    expect(footer.getByText('Team Portal')).toBeVisible();
+    expect(footer.getByText('v9.0.0')).toBeVisible();
+    expect(footer.getByRole('link', { name: attributionLabel })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(

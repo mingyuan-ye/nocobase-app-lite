@@ -94,12 +94,12 @@ client:
     entry: sidebar
     # enabled: true
   layout:
-    # The default and compact footers show the single-line NocoBase attribution.
-    # Professional and Enterprise editions can supply a custom title, subtitle and optional link.
+    # The default footer shows the application name and version. Use compact for one line, false to hide it,
+    # or supply your own title, subtitle and optional link in Professional and Enterprise editions.
     # sidebarFooter: default
     # sidebarFooter:
     #   title: Acme Cloud
-    #   subtitle: Internal platform
+    #   subtitle: Internal platform v3.2
     #   href: https://example.com # optional; makes the title a link
     # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
     # the sidebar's ground, with the page as a raised card beside it).

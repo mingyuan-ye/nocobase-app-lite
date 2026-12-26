@@ -145,7 +145,30 @@ async function setup(
 const attributionLabel = 'AI + NocoBase · Build reliable business systems';
 
 describe('shell translations', () => {
-  it('translates navigation while keeping only the English attribution in the footer', async () => {
+  it('keeps the application name and release below the attribution with a localized version tooltip', async () => {
+    const runtime = await setup(<AppLayout routes={[overview]} />, '/', {
+      app: { title: 'Team Portal' },
+    });
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    const name = within(footer).getByText('Team Portal');
+    const version = within(footer).getByText('v9.0.0');
+    expect(footer).toHaveClass('px-4', 'text-xs');
+    expect(footer.firstElementChild).toHaveTextContent(attributionLabel);
+    expect(name).toHaveClass('font-medium');
+    expect(version).toHaveClass('text-muted-foreground');
+    expect(name.nextElementSibling).toBe(version);
+    expect(version.parentElement).toHaveClass('flex-col', 'items-start');
+    act(() => version.parentElement?.focus());
+    expect(await screen.findByText('Build version v9.0.0')).toBeVisible();
+    await act(() => runtime.changeLanguage('zh-CN'));
+    expect(screen.getByText('构建版本 v9.0.0')).toBeVisible();
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(screen.getByText('ビルドバージョン v9.0.0')).toBeVisible();
+  });
+
+  it('omits the template credit and keeps the English attribution when switching languages', async () => {
     const runtime = await setup(<AppLayout routes={[overview]} />, '/', {
       app: { title: 'Team Portal' },
     });
@@ -160,7 +183,9 @@ describe('shell translations', () => {
       screen.getByRole('link', { name: 'Team Portal home' }),
     ).toHaveTextContent('Team Portal');
     const checkAttribution = () => {
-      expect(footer.textContent).toBe(attributionLabel);
+      expect(footer).not.toHaveTextContent(
+        /Default|template|基于.*模板|テンプレート/i,
+      );
       const link = within(footer).getByRole('link', { name: attributionLabel });
       expect(link).toBeVisible();
       expect(link).toHaveAttribute('href', 'https://www.nocobase.com/');
@@ -1299,16 +1324,21 @@ describe('configured shell', () => {
     },
   );
 
-  it('keeps only the attribution in the compact footer on settings pages', async () => {
+  it('keeps the brand and version side by side in the compact settings footer', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       layout: { sidebarFooter: 'compact' },
     });
     const settingsLink = screen.getByRole('link', { name: 'System settings' });
     expect(settingsLink.closest('.app-navigation')).not.toBeNull();
     fireEvent.click(settingsLink);
-    const footer = document.querySelector('[data-slot=sidebar-footer]');
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
     expect(footer).toHaveAttribute('data-footer', 'compact');
-    expect(footer?.textContent).toBe(attributionLabel);
+    expect(within(footer).getByText(attributionLabel)).toBeVisible();
+    const name = within(footer).getByText(brand.name);
+    expect(name.parentElement).toHaveClass('items-center', 'justify-between');
+    expect(name.nextElementSibling).toHaveTextContent('v9.0.0');
   });
 
   it('hides the footer when disabled', async () => {
@@ -1333,7 +1363,9 @@ describe('configured shell', () => {
     )!;
     expect(footer).toHaveAttribute('data-footer', 'default');
     expect(footer).not.toHaveTextContent('Acme Cloud');
-    expect(footer.textContent).toBe(attributionLabel);
+    expect(within(footer).getByText(attributionLabel)).toBeVisible();
+    expect(within(footer).getByText(brand.name)).toBeVisible();
+    expect(within(footer).getByText('v9.0.0')).toBeVisible();
   });
 
   it('brands the sidebar with the configured logo and title, and draws its own watermark', async () => {
