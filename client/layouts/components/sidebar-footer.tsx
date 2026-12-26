@@ -24,6 +24,7 @@ export function AppSidebarFooter(): ReactElement | null {
   const compact = sidebarFooter === 'compact';
 
   const label = t('shell.attribution', { defaultValue: attribution });
+  const accessibleLabel = label.replace('\n', ' ');
   const brandUrl = 'https://www.nocobase.com/';
   if (state === 'collapsed' && !isMobile) {
     if (custom) return null;
@@ -36,7 +37,7 @@ export function AppSidebarFooter(): ReactElement | null {
                 href={brandUrl}
                 target='_blank'
                 rel='noopener noreferrer'
-                aria-label={label}
+                aria-label={accessibleLabel}
                 lang='en'
                 className='rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
               >
@@ -45,7 +46,7 @@ export function AppSidebarFooter(): ReactElement | null {
             }
           />
           <TooltipContent side='right' lang='en'>
-            {label}
+            {accessibleLabel}
           </TooltipContent>
         </Tooltip>
       </SidebarFooter>
@@ -74,14 +75,15 @@ export function AppSidebarFooter(): ReactElement | null {
       data-footer={compact ? 'compact' : 'default'}
       className='shrink-0 border-t border-sidebar-border px-4 text-xs'
     >
-      {/* The attribution uses the full sidebar width while the app details keep their inset. */}
+      {/* Preserve the line break without changing the inset or sizing of the app details. */}
       {!custom && (
         <a
           href={brandUrl}
+          aria-label={accessibleLabel}
           target='_blank'
           rel='noopener noreferrer'
           lang='en'
-          className='-mx-4 text-center font-attribution text-2xs leading-tight tracking-tight whitespace-nowrap text-muted-foreground hover:underline'
+          className='-mx-4 text-center font-attribution text-attribution leading-tight tracking-tight whitespace-pre text-muted-foreground hover:underline'
         >
           {label}
         </a>

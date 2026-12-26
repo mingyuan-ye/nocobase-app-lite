@@ -36,7 +36,7 @@ import { AppThemeProvider } from '../../client/theme/index.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const attributionLabel = 'AI + NocoBase · Build reliable business systems';
+const attributionLabel = 'AI + NocoBase Build reliable business systems';
 
 /** The sidebar's entries; the header's breadcrumb names the current page as well. */
 const sidebar = (): HTMLElement =>

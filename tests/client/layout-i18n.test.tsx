@@ -143,7 +143,7 @@ async function setup(
   return runtime;
 }
 
-const attributionLabel = 'AI + NocoBase · Build reliable business systems';
+const attributionLabel = 'AI + NocoBase Build reliable business systems';
 
 describe('shell translations', () => {
   it('shows the actual preview commit when the deployment has no release', async () => {
@@ -219,10 +219,15 @@ describe('shell translations', () => {
       expect(link).toBeVisible();
       expect(link).toHaveAttribute('href', 'https://www.nocobase.com/');
       expect(link).toHaveAttribute('target', '_blank');
+      expect(link.textContent?.split('\n')).toEqual([
+        'AI + NocoBase',
+        'Build reliable business systems',
+      ]);
       expect(link).toHaveClass(
-        'text-2xs',
+        'text-attribution',
+        'leading-tight',
         'text-muted-foreground',
-        'whitespace-nowrap',
+        'whitespace-pre',
       );
       expect(link).not.toHaveClass('truncate');
     };
