@@ -8,49 +8,34 @@ import {
 import manifest from '../../package.json' with { type: 'json' };
 import { createStandaloneServer } from '../../server/standalone.js';
 
-const test = createAppTest({
-  createServer: createStandaloneServer,
-  config: {
-    app: { publicOrigin: 'http://localhost' },
-    auth: { secret: 'test-auth-secret-at-least-32-characters' },
-  },
-});
-
-test('serves only the public version without caching and documents the endpoint', async ({
-  request,
-  testApp,
-}) => {
-  const response = await request('/appVersion');
-  expect(response.status).toBe(200);
-  expect(response.headers.get('cache-control')).toBe('no-store');
-  expect(manifest.version).toBeTruthy();
-  expect(await response.json()).toEqual({ data: null });
-
-  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const spec = await admin.fetch('/swagger');
-  expect(spec.status).toBe(200);
-  expect(await spec.json()).toMatchObject({
-    paths: {
-      '/api/appVersion': {
-        get: { operationId: 'getAppVersion', security: [] },
-      },
+for (const version of [undefined, '1.0.70']) {
+  const test = createAppTest({
+    createServer: createStandaloneServer,
+    config: {
+      app: { publicOrigin: 'http://localhost', version },
+      auth: { secret: 'test-auth-secret-at-least-32-characters' },
     },
   });
-});
 
-const releaseTest = createAppTest({
-  createServer: createStandaloneServer,
-  config: {
-    app: { publicOrigin: 'http://localhost', version: '1.0.70' },
-    auth: { secret: 'test-auth-secret-at-least-32-characters' },
-  },
-});
+  test(`serves the deployed release (${version ?? 'none'}) independently of the package and documents the endpoint`, async ({
+    request,
+    testApp,
+  }) => {
+    const response = await request('/appVersion');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(manifest.version).toBeTruthy();
+    expect(await response.json()).toEqual({ data: version ?? null });
 
-releaseTest(
-  'serves the deployed release independently of the package version',
-  async ({ request }) => {
-    expect(await (await request('/appVersion')).json()).toEqual({
-      data: '1.0.70',
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const spec = await admin.fetch('/swagger');
+    expect(spec.status).toBe(200);
+    expect(await spec.json()).toMatchObject({
+      paths: {
+        '/api/appVersion': {
+          get: { operationId: 'getAppVersion', security: [] },
+        },
+      },
     });
-  },
-);
+  });
+}

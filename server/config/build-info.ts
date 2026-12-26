@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 
 export function sourceCommit(root: string, archiveCommit?: string): string {
   const sha = existsSync(path.join(root, '.git'))
@@ -30,10 +31,8 @@ export function buildInfo(): { version: string; commit: string } {
       commit: sourceCommit(path.resolve(import.meta.dirname, '../..')),
     };
   }
-  return JSON.parse(
-    readFileSync(
-      new URL('../../client/build-info.json', import.meta.url),
-      'utf8',
-    ),
-  );
+  const file = new URL('../../client/build-info.json', import.meta.url);
+  return z
+    .object({ version: z.string(), commit: z.string() })
+    .parse(JSON.parse(readFileSync(file, 'utf8')));
 }
