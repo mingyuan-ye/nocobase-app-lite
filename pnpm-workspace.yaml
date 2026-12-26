@@ -36,6 +36,7 @@ patchedDependencies:
   '@nocobase/app-plugin-authentication@3.0.0-beta.5': patches/@nocobase__app-plugin-authentication@3.0.0-beta.5.patch
   '@nocobase/app-plugin-authorization@3.0.0-beta.5': patches/@nocobase__app-plugin-authorization@3.0.0-beta.5.patch
   '@nocobase/app-plugin-users@3.0.0-beta.5': patches/@nocobase__app-plugin-users@3.0.0-beta.5.patch
+  '@nocobase/app-server@5.0.0-beta.28': patches/@nocobase__app-server@5.0.0-beta.28.patch
 
 minimumReleaseAgeExclude:
   - '@nocobase/app-cli@3.0.0-beta.5'

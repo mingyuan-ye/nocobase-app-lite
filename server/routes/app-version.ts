@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import type { Application } from '@nocobase/app-server/application';
 import {
   dataResponse,
@@ -9,26 +7,12 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-async function readVersion(root: string): Promise<string | null> {
-  // Match the SPA's manifest lookup in standalone builds and embedded archives.
-  for (const manifest of ['package.json', 'dist/package.json']) {
-    try {
-      const value: unknown = JSON.parse(
-        await readFile(path.join(root, manifest), 'utf8'),
-      );
-      const result = z
-        .object({ version: z.string().trim().min(1) })
-        .safeParse(value);
-      return result.success ? result.data.version : null;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
-  }
-  return null;
-}
-
 export const appVersionRoutes = defineApiRoutes<Application>(async (app) => {
-  const version = await readVersion(app.paths.rootDir);
+  const version =
+    app.config
+      .get<string>('app.version')
+      ?.trim()
+      .replace(/^v(?=\d)/u, '') || null;
   const router = new Hono();
   router.get(
     '/appVersion',

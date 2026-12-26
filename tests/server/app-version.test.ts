@@ -23,7 +23,8 @@ test('serves only the public version without caching and documents the endpoint'
   const response = await request('/appVersion');
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('no-store');
-  expect(await response.json()).toEqual({ data: manifest.version });
+  expect(manifest.version).toBeTruthy();
+  expect(await response.json()).toEqual({ data: null });
 
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const spec = await admin.fetch('/swagger');
@@ -36,3 +37,20 @@ test('serves only the public version without caching and documents the endpoint'
     },
   });
 });
+
+const releaseTest = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', version: '1.0.70' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+
+releaseTest(
+  'serves the deployed release independently of the package version',
+  async ({ request }) => {
+    expect(await (await request('/appVersion')).json()).toEqual({
+      data: '1.0.70',
+    });
+  },
+);

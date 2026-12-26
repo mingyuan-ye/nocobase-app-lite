@@ -186,7 +186,7 @@
     "#components/data-table": "./client/components/data-table/index.js"
   },
   "scripts": {
-    "postinstall": "nocobase skills sync",
+    "postinstall": "nocobase skills sync && node scripts/source-version.mjs",
     "dev": "nocobase dev",
     "branding": "node scripts/branding.mjs",
     "build": "node scripts/build.mjs",

@@ -34,6 +34,15 @@ export default createAppViteConfig(async (environment) => {
     plugins: [
       {
         name: 'application-branding',
+        generateBundle() {
+          if (env.APP_BUILD_INFO) {
+            this.emitFile({
+              type: 'asset',
+              fileName: 'build-info.json',
+              source: env.APP_BUILD_INFO,
+            });
+          }
+        },
         transformIndexHtml(html) {
           if (!/^#[0-9a-f]{6}$/iu.test(brand.themeColor))
             throw new Error('Expected themeColor in #RRGGBB format');

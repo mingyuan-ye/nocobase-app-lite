@@ -13,6 +13,7 @@ const enUS = {
       'This is where project metrics and quick links will appear.',
   },
   appUpdate: {
+    preview: 'Preview · {{commit}}',
     buildVersion: 'Build version v{{version}}',
     unavailable: 'The system is updating. Please wait…',
     available:

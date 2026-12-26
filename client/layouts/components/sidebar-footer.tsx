@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { previewCommit, releaseVersion } from '../../config/app-update.js';
 import { attribution } from '../../locales/system/attribution.js';
 import { useShellConfig } from '#lib/shell-config';
 import { SidebarFooter, useSidebar } from '#components/ui/sidebar';
@@ -52,7 +53,9 @@ export function AppSidebarFooter(): ReactElement | null {
   }
 
   const title = custom?.title ?? brand.title;
-  const version = config.public.get('app.version')?.trim();
+  const version = releaseVersion(config);
+  const commit = !version && previewCommit(config);
+  const preview = commit ? t('appUpdate.preview', { commit }) : undefined;
   const name = custom?.href ? (
     <a
       className='truncate font-medium hover:underline'
@@ -92,7 +95,7 @@ export function AppSidebarFooter(): ReactElement | null {
             </span>
           )}
         </>
-      ) : version ? (
+      ) : version || preview ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -103,10 +106,12 @@ export function AppSidebarFooter(): ReactElement | null {
             }
           >
             {name}
-            <span className='break-all text-muted-foreground'>v{version}</span>
+            <span className='break-all text-muted-foreground'>
+              {version ? `v${version}` : preview}
+            </span>
           </TooltipTrigger>
           <TooltipContent side='right'>
-            {t('appUpdate.buildVersion', { version })}
+            {version ? t('appUpdate.buildVersion', { version }) : preview}
           </TooltipContent>
         </Tooltip>
       ) : (

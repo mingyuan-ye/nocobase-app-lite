@@ -15,6 +15,7 @@ const jaJP: PartialLocaleResource<typeof enUS> = {
       'ここにプロジェクトの主な指標とクイックリンクが表示されます。',
   },
   appUpdate: {
+    preview: 'プレビュー · {{commit}}',
     buildVersion: 'ビルドバージョン v{{version}}',
     unavailable: 'システムを更新しています。しばらくお待ちください。',
     available:

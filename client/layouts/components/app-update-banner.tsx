@@ -6,11 +6,12 @@ import type { ReactElement } from 'react';
 import { Button } from '#components/ui/button';
 import { useAppUpdate } from '#hooks/use-app-update';
 import { refreshForVersion } from '#lib/version-refresh';
+import { releaseVersion } from '../../config/app-update.js';
 
 export function AppUpdateBanner(): ReactElement | null {
   const { config } = useClientApplication();
   const { t } = useTranslation();
-  const version = config.public.get('app.version')?.trim();
+  const version = releaseVersion(config);
   const { state, seconds, requestRefresh } = useAppUpdate(
     import.meta.env.PROD ? version : undefined,
     resolveAppUrl('/api/appVersion'),

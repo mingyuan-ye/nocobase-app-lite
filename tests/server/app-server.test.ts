@@ -510,36 +510,48 @@ describe('app server', () => {
     }
   });
 
-  it('serves embedded production SPA routes from the stripped app-host path', async () => {
-    const root = mkdtempSync(
-      path.join(tmpdir(), 'nocobase-app-template-default-embedded-client-'),
-    );
-    tempDirs.push(root);
-    writeFileSync(
-      path.join(root, 'index.html'),
-      '<div id="root"></div><script type="module" src="/app-template-default/assets/index.js"></script>',
-    );
+  it.each([
+    [undefined, ''],
+    ['1.0.70', '1.0.70'],
+  ])(
+    'serves the deployment version (%s) on the stripped app-host path without falling back to the package',
+    async (injected, expected) => {
+      const root = mkdtempSync(
+        path.join(tmpdir(), 'nocobase-app-template-default-embedded-client-'),
+      );
+      tempDirs.push(root);
+      writeFileSync(
+        path.join(root, 'index.html'),
+        '<div id="root"></div><script type="module" src="/app-template-default/assets/index.js"></script>',
+      );
 
-    const app = await createEmbeddedServer(
-      await createEmbeddedTestScope({
-        reuseSchema: true,
-        id: 'app-template-default',
-        basePath: '/app-template-default',
-        clientDir: root,
-      }),
-    );
+      const app = await createEmbeddedServer(
+        await createEmbeddedTestScope({
+          reuseSchema: true,
+          env: { APP_VERSION: injected },
+          id: 'app-template-default',
+          basePath: '/app-template-default',
+          clientDir: root,
+        }),
+      );
 
-    const response = await requestApp(app, 'http://localhost/');
-    const html = await response.text();
+      const response = await requestApp(app, 'http://localhost/');
+      const html = await response.text();
 
-    expect(response.status).toBe(200);
-    expect(readRuntimeConfig(html).config).toMatchObject({
-      app: { basePath: '/app-template-default' },
-      api: { baseURL: '/app-template-default/api' },
-    });
-    // The configuration block is the client's only source of runtime values; nothing is put on `window`.
-    expect(html).not.toContain('window.');
-  });
+      expect(response.status).toBe(200);
+      expect(readRuntimeConfig(html).config).toMatchObject({
+        app: { basePath: '/app-template-default' },
+        api: { baseURL: '/app-template-default/api' },
+      });
+      expect(readRuntimeConfig(html).public).toMatchObject({
+        app: { version: expected },
+      });
+      const version = await requestApp(app, 'http://localhost/api/appVersion');
+      expect(await version.json()).toEqual({ data: expected || null });
+      // The configuration block is the client's only source of runtime values; nothing is put on `window`.
+      expect(html).not.toContain('window.');
+    },
+  );
 
   it('publishes whether sign-up is open, and keeps the rest of auth off the page', async () => {
     const appRoot = mkdtempSync(

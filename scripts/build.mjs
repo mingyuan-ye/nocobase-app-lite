@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sourceCommit, stampedRelease } from '../server/config/build-info.ts';
 
 const require = createRequire(import.meta.url);
 const manifest = require('../package.json');
@@ -31,6 +32,15 @@ if (
 ) {
   await import(referenceBuild);
 } else {
+  if (!process.argv.some((arg) => arg === '--help' || arg === '-h')) {
+    process.env.APP_BUILD_INFO = JSON.stringify({
+      version:
+        process.env.CI === 'true'
+          ? stampedRelease(process.cwd(), manifest.version)
+          : '',
+      commit: sourceCommit(process.cwd(), process.env.APP_COMMIT_SHA),
+    });
+  }
   process.argv.splice(2, 0, 'build');
   await import(
     pathToFileURL(

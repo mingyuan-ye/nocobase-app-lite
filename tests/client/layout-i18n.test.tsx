@@ -106,6 +106,7 @@ async function setup(
   initialEntry = '/',
   /** The `client` section of config.yml. */
   rawConfig: Record<string, unknown> = {},
+  publicApp: Record<string, string> = { version: '9.0.0' },
 ) {
   const sidebarPreference = createAppSidebarPreferenceStore('/test-app');
   vi.stubGlobal('matchMedia', () => ({
@@ -124,7 +125,7 @@ async function setup(
   const app = {
     config: createAppClientConfig({
       rawConfig,
-      rawPublicConfig: { app: { version: '9.0.0' } },
+      rawPublicConfig: { app: publicApp },
     }),
     runtime: {},
   } as unknown as ClientApplication;
@@ -145,10 +146,38 @@ async function setup(
 const attributionLabel = 'AI + NocoBase · Build reliable business systems';
 
 describe('shell translations', () => {
+  it('shows the actual preview commit when the deployment has no release', async () => {
+    const runtime = await setup(
+      <AppLayout routes={[overview]} />,
+      '/',
+      {
+        app: { title: 'Team Portal' },
+      },
+      { commit: '0123456789abcdef' },
+    );
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    expect(
+      within(footer).getByText('Team Portal').nextElementSibling,
+    ).toHaveTextContent('Preview · 0123456');
+    await act(() => runtime.changeLanguage('zh-CN'));
+    expect(within(footer).getByText('预览 · 0123456')).toHaveClass(
+      'text-muted-foreground',
+    );
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(within(footer).getByText('プレビュー · 0123456')).toBeVisible();
+  });
+
   it('keeps the application name and release below the attribution with a localized version tooltip', async () => {
-    const runtime = await setup(<AppLayout routes={[overview]} />, '/', {
-      app: { title: 'Team Portal' },
-    });
+    const runtime = await setup(
+      <AppLayout routes={[overview]} />,
+      '/',
+      {
+        app: { title: 'Team Portal' },
+      },
+      { version: 'v9.0.0', commit: '0123456' },
+    );
     const footer = document.querySelector<HTMLElement>(
       '[data-slot=sidebar-footer]',
     )!;
