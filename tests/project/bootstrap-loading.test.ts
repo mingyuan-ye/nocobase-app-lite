@@ -66,7 +66,7 @@ describe('lite application shell', () => {
     (publicBasePath) => {
       const rendered = injectSpaRuntimeHtml(html, { publicBasePath });
       expect(rendered).toMatch(
-        /<link[^>]+rel="manifest"[^>]*manifest\.webmanifest/u,
+        /<link[^>]+rel="manifest"[^>]*assets\/manifest\.json/u,
       );
     },
   );

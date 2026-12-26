@@ -28,22 +28,25 @@ it('ships the source mark and all three favicon sizes', () => {
 });
 
 it('keeps the installable icons and launch URL relative to the application mount', () => {
-  const manifest = JSON.parse(read('public/manifest.webmanifest').toString());
+  const manifest = JSON.parse(read('public/assets/manifest.json').toString());
   expect(manifest).toMatchObject({
     name: brand.name,
     description: brand.subtitle,
     theme_color: brand.themeColor,
-    scope: './',
-    start_url: './',
+    scope: '../',
+    start_url: '../',
     icons: [
       { sizes: '192x192' },
       { sizes: '512x512' },
       { sizes: '512x512', purpose: 'maskable' },
     ],
   });
+  const manifestUrl = new URL('https://example.org/main/assets/manifest.json');
+  expect(new URL(manifest.start_url, manifestUrl).pathname).toBe('/main/');
   for (const { src, sizes } of manifest.icons) {
-    expect(src).toMatch(/^assets\//u);
-    checkPng(read('public/' + src), Number.parseInt(sizes, 10));
+    const iconUrl = new URL(src, manifestUrl);
+    expect(iconUrl.pathname).toBe('/main/assets/' + src);
+    checkPng(read('public/assets/' + src), Number.parseInt(sizes, 10));
   }
   checkPng(read('public/assets/apple-touch-icon.png'), 180);
 });

@@ -92,7 +92,7 @@ describe('development client file watching', () => {
     expect(html).toContain(
       'name="theme-color" content="' + brand.themeColor + '"',
     );
-    expect(html).toContain('href="/main/manifest.webmanifest"');
+    expect(html).toContain('href="/main/assets/manifest.json"');
     expect(html).toContain('href="/main/assets/favicon.svg"');
 
     const watcher = server.watcher;

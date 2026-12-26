@@ -63,16 +63,16 @@ const manifest = {
   name,
   short_name: name,
   description: subtitle,
-  start_url: './',
-  scope: './',
+  start_url: '../',
+  scope: '../',
   display: 'standalone',
   theme_color: themeColor,
   background_color: themeColor,
   icons: [
-    { src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png' },
-    { src: 'assets/logo-mark.png', sizes: '512x512', type: 'image/png' },
+    { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: 'logo-mark.png', sizes: '512x512', type: 'image/png' },
     {
-      src: 'assets/maskable-512.png',
+      src: 'maskable-512.png',
       sizes: '512x512',
       type: 'image/png',
       purpose: 'maskable',
@@ -80,6 +80,6 @@ const manifest = {
   ],
 };
 writeFileSync(
-  'public/manifest.webmanifest',
+  'public/assets/manifest.json',
   JSON.stringify(manifest, null, 2) + '\n',
 );
