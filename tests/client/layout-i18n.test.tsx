@@ -177,14 +177,17 @@ describe('shell translations', () => {
     });
     expect(attribution).toHaveAttribute('href', 'https://www.nocobase.com/');
     expect(attribution).toHaveClass(
+      '-me-2',
       'text-2xs',
       'leading-tight',
       'text-muted-foreground',
     );
     expect(within(attribution).getByText('AI + NocoBase')).toBeVisible();
-    expect(
-      within(attribution).getByText('用 AI 开发业务系统，从 NocoBase 开始。'),
-    ).toBeVisible();
+    const slogan = within(attribution).getByText(
+      '用 AI 开发业务系统，从 NocoBase 开始。',
+    );
+    expect(slogan).toBeVisible();
+    expect(slogan).toHaveClass('tracking-tight');
     expect(
       screen.getByRole('button', { name: '展开或收起导航' }),
     ).toHaveAttribute('title', '展开或收起导航');
