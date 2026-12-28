@@ -1,5 +1,5 @@
 diff --git a/dist/spa/provider.js b/dist/spa/provider.js
-index 716bcf8eb62dd3b487fe202dbd5d82daf30ef1d9..e7caddc672118a36ce7fe4afd558264613b930e8 100644
+index 32f6e319e0aa3b0c7aab296938d7fcc84746129c..b674ac6de2efd9d569b23bcf70cde81a78b88ed8 100644
 --- a/dist/spa/provider.js
 +++ b/dist/spa/provider.js
 @@ -69,7 +69,7 @@ function createClientConfig(configured, runtime) {
@@ -7,26 +7,23 @@ index 716bcf8eb62dd3b487fe202dbd5d82daf30ef1d9..e7caddc672118a36ce7fe4afd5582646
   * What sections publish through `public`, plus what the runtime itself publishes. The browser starts in the same
   * `i18n.defaultLocale` the server does, rather than a separate client-side copy that could disagree with it, and shows
 - * the application's `displayName` and `version` from its own `package.json` rather than values baked in at build time.
-+ * the application's display name. Only the deployment can supply app.version.
++ * the application's display name, edition and template version. Only the deployment can supply app.version.
   */
  function createPublicConfig(published, defaultLocale, appPackage, uploadLimits) {
      // Project named disks to numeric limits only; never serialize storage configuration.
-@@ -88,16 +88,13 @@ function createPublicConfig(published, defaultLocale, appPackage, uploadLimits)
-             ...withDrive,
+@@ -89,7 +89,6 @@ function createPublicConfig(published, defaultLocale, appPackage, uploadLimits)
              i18n: { ...readConfigSection(published.i18n), defaultLocale },
          };
--    if (!appPackage.displayName && !appPackage.version)
-+    if (!appPackage.displayName)
+     if (!appPackage.displayName &&
+-        !appPackage.version &&
+         !appPackage.edition &&
+         !appPackage.templateVersion)
          return withLocale;
-     return {
-         ...withLocale,
-         app: {
-             ...readConfigSection(withLocale.app),
--            ...(appPackage.displayName
--                ? { displayName: appPackage.displayName }
--                : {}),
+@@ -100,7 +99,6 @@ function createPublicConfig(published, defaultLocale, appPackage, uploadLimits)
+             ...(appPackage.displayName
+                 ? { displayName: appPackage.displayName }
+                 : {}),
 -            ...(appPackage.version ? { version: appPackage.version } : {}),
-+            displayName: appPackage.displayName,
-         },
-     };
- }
+             ...(appPackage.edition ? { edition: appPackage.edition } : {}),
+             ...(appPackage.templateVersion
+                 ? { templateVersion: appPackage.templateVersion }

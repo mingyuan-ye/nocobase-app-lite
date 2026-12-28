@@ -1,5 +1,5 @@
 diff --git a/dist/server/api-docs.js b/dist/server/api-docs.js
-index 80b786d..4fa878c 100644
+index 80b786d1dc97d4b892ca97801a5b052931953e23..4fa878c0542b7548928d071387e6d5b94c26165c 100644
 --- a/dist/server/api-docs.js
 +++ b/dist/server/api-docs.js
 @@ -68,7 +68,7 @@ export function createSessionApiDocsAccess(resolveAuth) {
@@ -12,7 +12,7 @@ index 80b786d..4fa878c 100644
              }
              catch (error) {
 diff --git a/dist/server/auth.d.ts b/dist/server/auth.d.ts
-index d187b4d..3d1a9c8 100644
+index 8a872ee11f8ad8f2ce63a5d764284c110d6063b4..30608f5bbe5d30b68683d2135cdb3f61adf085af 100644
 --- a/dist/server/auth.d.ts
 +++ b/dist/server/auth.d.ts
 @@ -63,7 +63,7 @@ export declare function credentialHolds(auth: AuthSession | undefined, action: s
@@ -34,7 +34,7 @@ index d187b4d..3d1a9c8 100644
      private readonly connection;
      private options;
      private resetPolicy;
-@@ -199,6 +202,11 @@ export declare class Auth {
+@@ -203,6 +206,11 @@ export declare class Auth {
      /** Better Auth's context, typed loosely so the instance's own options do not depend on it. */
      private currentContext;
      getSession(headers: Headers, options?: GetSessionOptions): Promise<AuthSession>;
@@ -47,7 +47,7 @@ index d187b4d..3d1a9c8 100644
      private credentialSession;
      /** Protect writes authenticated by a browser cookie, including routes that skip normal session lookup. */
 diff --git a/dist/server/auth.js b/dist/server/auth.js
-index d1bc1dc..02d8022 100644
+index a10204a183fed60fe83ddb0be55997d5bc3d947c..8e3fe8ca7b3b6e7d9082d17b1f6dce711711d4cf 100644
 --- a/dist/server/auth.js
 +++ b/dist/server/auth.js
 @@ -1,3 +1,4 @@
@@ -67,7 +67,7 @@ index d1bc1dc..02d8022 100644
  import { setSessionCookie } from 'better-auth/cookies';
  import { findInvalidTrustedProxies } from '@better-auth/core/utils/ip';
  import { accountDisabledError, accountStatePlugin, guardSessionLookups, isInactiveUser, } from './account-state.js';
-@@ -71,6 +75,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
+@@ -74,6 +78,9 @@ const serviceAccountRefusal = () => APIError.from('FORBIDDEN', {
  export class Auth {
      auth;
      httpObservers = new WeakMap();
@@ -77,7 +77,7 @@ index d1bc1dc..02d8022 100644
      connection;
      options;
      resetPolicy;
-@@ -251,6 +258,47 @@ export class Auth {
+@@ -267,6 +274,47 @@ export class Auth {
                  before: Object.assign(async (...args) => {
                      await resetGate(...args);
                      await sessionGuard(...args);
@@ -125,7 +125,7 @@ index d1bc1dc..02d8022 100644
                      return configuredBefore(...args);
                  }, configuredBefore),
                  after: Object.assign(async (...args) => {
-@@ -435,6 +483,41 @@ export class Auth {
+@@ -451,6 +499,41 @@ export class Auth {
       * its own rate-limit bucket and a direct connection is not mistaken for an unknown one.
       */
      async handler(request, options = {}) {
@@ -167,7 +167,7 @@ index d1bc1dc..02d8022 100644
          const anchored = this.withAnchoredClientAddress(request, options.clientAddress);
          if (options.onIdentity)
              this.httpObservers.set(anchored, options.onIdentity);
-@@ -514,24 +597,60 @@ export class Auth {
+@@ -538,24 +621,60 @@ export class Auth {
                  return this.credentialSession(credential);
          }
          // A cached session cookie outlives revocation; only the stored session says whether it is still valid.
@@ -234,7 +234,7 @@ index d1bc1dc..02d8022 100644
      /** The session of an issued credential: its user, unless gone or disabled. */
      async credentialSession(credential) {
          const context = await this.auth.$context;
-@@ -777,7 +896,7 @@ export class Auth {
+@@ -801,7 +920,7 @@ export class Auth {
          if (options.skip?.(context))
              return { skip: true };
          try {
@@ -243,7 +243,7 @@ index d1bc1dc..02d8022 100644
          }
          catch (error) {
              if (error instanceof APIError)
-@@ -786,7 +905,7 @@ export class Auth {
+@@ -810,7 +929,7 @@ export class Auth {
          }
      }
      optional(options = {}) {
@@ -252,7 +252,7 @@ index d1bc1dc..02d8022 100644
              const session = await this.prepareSession(context, options);
              if ('response' in session)
                  return session.response;
-@@ -804,9 +923,10 @@ export class Auth {
+@@ -828,9 +947,10 @@ export class Auth {
                  return credentialNotAccepted(context);
              await next();
          };
@@ -264,7 +264,7 @@ index d1bc1dc..02d8022 100644
              const session = await this.prepareSession(context, options);
              if ('response' in session)
                  return session.response;
-@@ -842,6 +962,7 @@ export class Auth {
+@@ -866,6 +986,7 @@ export class Auth {
              }
              await next();
          };
@@ -273,10 +273,10 @@ index d1bc1dc..02d8022 100644
  }
  export function createAuthentication(options) {
 diff --git a/dist/server/providers/authentication.js b/dist/server/providers/authentication.js
-index db0f93b..da9987c 100644
+index b2f23234d960984635cd3f4186b8dc1db794ed97..ab17c0b36f3beb03adb99f21ebb2b27432263e1b 100644
 --- a/dist/server/providers/authentication.js
 +++ b/dist/server/providers/authentication.js
-@@ -258,7 +258,7 @@ export class AuthenticationProvider extends ServiceProvider {
+@@ -264,7 +264,7 @@ export class AuthenticationProvider extends ServiceProvider {
                              disableCookieCache: true,
                          });
                          // An issued credential, such as an agent's run token, is not the person's own connection.
@@ -286,7 +286,7 @@ index db0f93b..da9987c 100644
                              : undefined;
                      }
 diff --git a/dist/server/user-administration.js b/dist/server/user-administration.js
-index ff171e1..2bf747f 100644
+index ff171e148f5baf0ff754fb7a3402c261102f2b9f..2bf747f6e1dd6ca5e000dce85f70ae37b17a70c6 100644
 --- a/dist/server/user-administration.js
 +++ b/dist/server/user-administration.js
 @@ -284,8 +284,10 @@ class DefaultUserAdministrationService {

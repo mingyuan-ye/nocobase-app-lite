@@ -91,6 +91,21 @@ describe('application config', () => {
     };
   }
 
+  it('warns when live providers have not subscribed at startup', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    try {
+      expect(
+        runtime.config.subscriptionIssues().map((issue) => issue.path),
+      ).toEqual(expect.arrayContaining(['i18n', 'concurrency']));
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('keeps the original PostgreSQL target when database and username are omitted', async () => {
     expect(await mainConnection({})).toMatchObject({
       dialect: 'postgres',
@@ -473,6 +488,7 @@ describe('application config', () => {
         );
       const live = {
         'auth.passwordReset.enabled': false,
+        'auth.emailAndPassword.enabled': false,
         'auth.emailAndPassword.disableSignUp': false,
         'client.app.title': 'Example',
         'client.app.defaultColorScheme': 'dark',
@@ -517,7 +533,6 @@ describe('application config', () => {
         'client.app.logo',
         'client.layout.sidebarFooter',
         'client.layout.settingsMenuStyle',
-        'auth.emailAndPassword.enabled',
         'auth.secret',
         'concurrency.backends.memory.adapter',
         'logging.file.name',
@@ -826,6 +841,12 @@ describe('application config', () => {
     expect(runtime.config.get('i18n.defaultLocale')).toBe('zh-CN');
     expect(runtime.config.get('auth.authenticators')).toMatchObject({
       username: { type: 'username', enabled: true, displayUsername: false },
+      'two-factor': {
+        type: 'two-factor',
+        enabled: false,
+        issuer: 'NocoBase',
+        trustDeviceDays: 30,
+      },
       device: {
         type: 'device-authorization',
         enabled: true,

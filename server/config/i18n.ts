@@ -9,6 +9,7 @@ const i18n: AppConfigFactory<AppI18nConfig> = defineAppConfig({
   defaults: { defaultLocale: 'zh-CN' },
   writable: ['defaultLocale'],
   apply: 'live',
+  liveMode: 'subscribe',
   validate({ defaultLocale }, context) {
     try {
       if (

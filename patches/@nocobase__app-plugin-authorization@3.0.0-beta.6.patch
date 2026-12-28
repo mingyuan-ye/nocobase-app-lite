@@ -1,5 +1,5 @@
 diff --git a/dist/server/extension/http-gateway.js b/dist/server/extension/http-gateway.js
-index 7735f57..bdf9f11 100644
+index 7735f574af551c89ae4476bbe1e6cb60985a4320..bdf9f110d82709af4476e475dc679fae4778946b 100644
 --- a/dist/server/extension/http-gateway.js
 +++ b/dist/server/extension/http-gateway.js
 @@ -12,11 +12,12 @@ export function createAuthorizationRoutes(auth, authorization, submission) {
@@ -40,7 +40,7 @@ index 7735f57..bdf9f11 100644
  }
  /** The request carrying this request's id, so a settings router answers with the same one. */
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index aa9c809..5b959cb 100644
+index aa9c8094bab9afba18342633b3d6ce947bbabc06..5b959cb957c936313f7e3d8ccde09a1d25d98ef8 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
 @@ -351,14 +351,16 @@ export { requireSettings, submitSettingsMutation };
