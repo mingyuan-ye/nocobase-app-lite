@@ -27,10 +27,18 @@ describe('app client routes', () => {
         '/settings/authentication',
         '/settings/authentication/passkey',
         '/settings/authentication/sso',
-        '/settings/authentication/two-factor',
         '/settings/automation/schedules',
       ]),
     );
+  });
+
+  it('keeps two-factor guide bookmarks pointing at the protected authentication page', async () => {
+    const { routes } = await resolveAppRuntime(appRuntime);
+    const target = settingsRedirectTarget(
+      '/settings/authentication/two-factor',
+    );
+    expect(target).toBe('/settings/authentication');
+    expect(pagePaths(routes)).toContain(target);
   });
 
   it('keeps the landing page and the authentication pages', () => {

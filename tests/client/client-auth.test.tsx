@@ -19,6 +19,7 @@ const passwordLoginAction = vi.hoisted(() => ({
   submit: vi.fn(),
 }));
 
+const passwordAvailable = vi.hoisted(() => ({ value: true }));
 const signUpAvailable = vi.hoisted(() => ({ value: true }));
 const resetCapability = vi.hoisted(() => ({
   data: { passwordResetAvailable: true } as
@@ -40,6 +41,7 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
 }));
 
 const authenticators = vi.hoisted(() => ({
+  challenge: null as { title: string } | null,
   buttons: [] as { id: string; label: string; onClick: () => void }[],
   methods: [] as { id: string; label: string; content: string }[],
 }));
@@ -51,6 +53,8 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
     ...authenticators.methods,
   ],
   useSignUpAvailable: () => signUpAvailable.value,
+  usePasswordSignInAvailable: () => passwordAvailable.value,
+  useTwoFactorChallenge: () => authenticators.challenge,
   usePasswordResetCapability: () => resetCapability,
 }));
 
@@ -121,6 +125,37 @@ describe('application authentication pages', () => {
     } finally {
       authenticators.buttons = [];
       authenticators.methods = [];
+    }
+  });
+
+  it('leaves the password form out while password sign-in is off', () => {
+    passwordAvailable.value = false;
+    authenticators.buttons = [
+      { id: 'corp', label: 'Acme SSO', onClick: vi.fn() },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.queryByLabelText('Password')).toBeNull();
+      expect(screen.queryByText(brand.subtitle)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      ).toBeVisible();
+    } finally {
+      passwordAvailable.value = true;
+      authenticators.buttons = [];
+    }
+  });
+
+  it('is headed by the second step while a password waits for its code', () => {
+    authenticators.challenge = { title: 'Enter your code' };
+    try {
+      renderAt('/', <LoginPage />);
+      expect(
+        screen.getByRole('heading', { name: 'Enter your code' }),
+      ).toBeVisible();
+      expect(screen.queryByText(brand.subtitle)).toBeNull();
+    } finally {
+      authenticators.challenge = null;
     }
   });
 

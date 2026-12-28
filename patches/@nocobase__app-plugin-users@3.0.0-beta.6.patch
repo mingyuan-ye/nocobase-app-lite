@@ -1,5 +1,5 @@
 diff --git a/client/pages/users/use-user-form.ts b/client/pages/users/use-user-form.ts
-index b00b19e..b566b90 100644
+index b00b19e24ed9f48367c491cd2641194d18c547e3..b566b90ed030b4f6cf02a36206706811e7a0bd05 100644
 --- a/client/pages/users/use-user-form.ts
 +++ b/client/pages/users/use-user-form.ts
 @@ -300,6 +300,7 @@ export interface UserFormState<
@@ -19,10 +19,10 @@ index b00b19e..b566b90 100644
      setValue: change,
      field: (name) => ({
 diff --git a/client/pages/users/user-form-components.tsx b/client/pages/users/user-form-components.tsx
-index 0b56fe2..67b84b5 100644
+index 8cbf0998942401aed41f90f234253bbf36bf197e..71cac848363f75e545498c693f9dcb5b0a2229b8 100644
 --- a/client/pages/users/user-form-components.tsx
 +++ b/client/pages/users/user-form-components.tsx
-@@ -326,9 +326,11 @@ export function UserFormFrame<
+@@ -316,9 +316,11 @@ export function UserFormFrame<
  >({
    form,
    children,
@@ -34,7 +34,7 @@ index 0b56fe2..67b84b5 100644
  }): ReactElement {
    const { t } = useTranslation(USERS_NAMESPACE);
    const { creating, formId, frame } = form;
-@@ -436,6 +438,7 @@ export function UserFormFrame<
+@@ -426,6 +428,7 @@ export function UserFormFrame<
          footer={actions}
        >
          {body}
@@ -43,7 +43,7 @@ index 0b56fe2..67b84b5 100644
            open={frame.roleRemoval.open}
            title={t('management.revokeRoleTitle', { name: form.values.name })}
 diff --git a/client/pages/users/user-form.tsx b/client/pages/users/user-form.tsx
-index 32e5f48..5b0ae9f 100644
+index 32e5f4879cf9f1422ee2161d7dedff1c063262a2..5b0ae9fbd32eb7cee2077386b5845723dbf59342 100644
 --- a/client/pages/users/user-form.tsx
 +++ b/client/pages/users/user-form.tsx
 @@ -6,18 +6,42 @@ import {
@@ -104,10 +104,10 @@ index 32e5f48..5b0ae9f 100644
 +  return <UserFormContent key={userId ?? '$new'} {...props} />;
  }
 diff --git a/client/pages/users/user-list-components.tsx b/client/pages/users/user-list-components.tsx
-index 5e74ac1..04c12ba 100644
+index 96f39940447a45489519373056773751c0fa19cb..9f13b57581d131321f9ca7adaf99236e8be4f5f3 100644
 --- a/client/pages/users/user-list-components.tsx
 +++ b/client/pages/users/user-list-components.tsx
-@@ -69,16 +69,18 @@ const PHONE_PLUS =
+@@ -71,16 +71,18 @@ const PHONE_PLUS =
  const SELECT_CONTENT =
    'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
  
@@ -130,7 +130,7 @@ index 5e74ac1..04c12ba 100644
    return (
      <RecordLink
        to={{
-@@ -164,7 +166,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
+@@ -166,7 +168,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
    const canAssign = useUserPermission('assignRole');
    const canDisable = useUserPermission('disable');
    const canEnable = useUserPermission('enable');
@@ -141,7 +141,7 @@ index 5e74ac1..04c12ba 100644
    const canDelete = useUserPermission('delete');
    // `open` and `action` are separate so the dialog keeps its text while it animates closed.
 diff --git a/client/plugin.ts b/client/plugin.ts
-index 637dbd9..dfe8613 100644
+index 637dbd9e3d17d2e66d11e7fe47fb6b2e46865c45..dfe86133c470b4db6625352ffab360f6fe59d42c 100644
 --- a/client/plugin.ts
 +++ b/client/plugin.ts
 @@ -5,14 +5,22 @@ import {
@@ -200,7 +200,7 @@ index 637dbd9..dfe8613 100644
  
  export default users;
 diff --git a/client/user-client.ts b/client/user-client.ts
-index fe1f0d8..3389a73 100644
+index fe1f0d8ebfd1f3f87ce48c1da827369eed7e82c4..3389a73786504b6d31e29e56b9fcd38d87b80a03 100644
 --- a/client/user-client.ts
 +++ b/client/user-client.ts
 @@ -56,6 +56,7 @@ export interface ManagedUser {
@@ -212,7 +212,7 @@ index fe1f0d8..3389a73 100644
    readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
  }
 diff --git a/dist/client/pages/users/user-form.d.ts b/dist/client/pages/users/user-form.d.ts
-index 82ce6f2..8cc692d 100644
+index 82ce6f241cb564464eb340887df7e4e12f1a8489..8cc692d43d969cf4c8a2e63cd4cfd90293cd1785 100644
 --- a/dist/client/pages/users/user-form.d.ts
 +++ b/dist/client/pages/users/user-form.d.ts
 @@ -1,8 +1,12 @@
@@ -232,7 +232,7 @@ index 82ce6f2..8cc692d 100644
  //# sourceMappingURL=user-form.d.ts.map
 \ No newline at end of file
 diff --git a/dist/client/plugin.d.ts b/dist/client/plugin.d.ts
-index 8dd67a0..641948a 100644
+index 8dd67a0b98e68d0f8346f4247e499a383de36747..641948ac86ce1af1a1fc705300a519580c40a785 100644
 --- a/dist/client/plugin.d.ts
 +++ b/dist/client/plugin.d.ts
 @@ -1,7 +1,14 @@
@@ -251,7 +251,7 @@ index 8dd67a0..641948a 100644
  /**
   * Registers User management under System settings (`/settings/users`, with its New user dialog and Edit user drawer)
 diff --git a/dist/client/user-client.d.ts b/dist/client/user-client.d.ts
-index 1ddca30..12fd695 100644
+index 1ddca3081a44b01d7b9b291f4d01dfe584820c7e..12fd69545d3fa46ef1d4c7e9159561b46f67e3db 100644
 --- a/dist/client/user-client.d.ts
 +++ b/dist/client/user-client.d.ts
 @@ -41,6 +41,7 @@ export interface ManagedUser {
@@ -263,7 +263,7 @@ index 1ddca30..12fd695 100644
      readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
  }
 diff --git a/dist/server/route-kit.d.ts b/dist/server/route-kit.d.ts
-index a1f99ad..eb0c5ed 100644
+index a1f99ad2135bde5af9a7ca526641b68345b82615..eb0c5ed31f6fb152af5d97610c431a7c144a3763 100644
 --- a/dist/server/route-kit.d.ts
 +++ b/dist/server/route-kit.d.ts
 @@ -12,6 +12,7 @@ import { type AuthorizedContext } from './routes/support.js';
@@ -285,7 +285,7 @@ index a1f99ad..eb0c5ed 100644
  export declare function userView(context: Context<UsersApiEnv>, user: ManagedUser): ManagedUser | ReturnType<typeof toDirectoryUser>;
  /** An operation the user-management audit log names, with its translated label. */
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 2501f6e..ca6ed49 100644
+index 2501f6e0fe18e0fb2c4bd6b3e7f41baa538845d6..ca6ed493d99274cc8a7058ac23962000e71b2492 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
 @@ -22,6 +22,49 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
@@ -349,7 +349,7 @@ index 2501f6e..ca6ed49 100644
  /**
   * Check availability before validation. PATCH selects the policies it actually
 diff --git a/dist/server/routes/invitations/accept.js b/dist/server/routes/invitations/accept.js
-index e484373..922bfc5 100644
+index e48437383cba825e7f31ba8283be48fc16e0192f..922bfc5506eb1eac2810fbeebebbf95d1b6611ed 100644
 --- a/dist/server/routes/invitations/accept.js
 +++ b/dist/server/routes/invitations/accept.js
 @@ -1,4 +1,3 @@
@@ -380,7 +380,7 @@ index e484373..922bfc5 100644
              throw new ApiError({
                  status: 'PERMISSION_DENIED',
 diff --git a/dist/server/routes/preferences/list.js b/dist/server/routes/preferences/list.js
-index c177fb5..b11d6cb 100644
+index c177fb560cb8aab2fbf7cad620e1e06472c86b75..b11d6cba261b2719ee220c941ccf5f3a703e8b0f 100644
 --- a/dist/server/routes/preferences/list.js
 +++ b/dist/server/routes/preferences/list.js
 @@ -1,4 +1,4 @@
@@ -390,7 +390,7 @@ index c177fb5..b11d6cb 100644
  import { apiErrorResponse, apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/preferences/remove.js b/dist/server/routes/preferences/remove.js
-index e52c298..b68af7f 100644
+index e52c298d8de6e546a84fac618b13b079b6d2df3c..b68af7fde497a56e88cb2d4477a00d1518ff436a 100644
 --- a/dist/server/routes/preferences/remove.js
 +++ b/dist/server/routes/preferences/remove.js
 @@ -1,4 +1,4 @@
@@ -400,7 +400,7 @@ index e52c298..b68af7f 100644
  import { apiValidator, cliRoute, defineApiRoutes, describeRoute, emptyResponse, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/preferences/set.js b/dist/server/routes/preferences/set.js
-index 77d3116..83f6f2f 100644
+index 77d311677bc5a0b81cd882e46708f6990d838a98..83f6f2fe7f2b20448bf422ef08de136bf30cc5b3 100644
 --- a/dist/server/routes/preferences/set.js
 +++ b/dist/server/routes/preferences/set.js
 @@ -1,4 +1,4 @@
@@ -410,7 +410,7 @@ index 77d3116..83f6f2f 100644
  import { apiErrorResponse, apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/preferences/update.js b/dist/server/routes/preferences/update.js
-index 1d815d1..825aaf7 100644
+index 1d815d18b37b92341d062f991d2a60a0250daa3a..825aaf767470bcd708576435c5e02d14aa9ee779 100644
 --- a/dist/server/routes/preferences/update.js
 +++ b/dist/server/routes/preferences/update.js
 @@ -1,4 +1,4 @@
@@ -420,7 +420,7 @@ index 1d815d1..825aaf7 100644
  import { apiValidator, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
  import { Hono } from 'hono';
 diff --git a/dist/server/routes/schemas.d.ts b/dist/server/routes/schemas.d.ts
-index f3d947d..9c4fdb5 100644
+index f3d947d9ff593f87248584d98b15e8cf9a092067..9c4fdb50e289c59cb569f2473c2df8ce2e01fdc7 100644
 --- a/dist/server/routes/schemas.d.ts
 +++ b/dist/server/routes/schemas.d.ts
 @@ -117,6 +117,7 @@ export declare const PreferenceInput: z.ZodObject<{
@@ -432,7 +432,7 @@ index f3d947d..9c4fdb5 100644
      name: z.ZodString;
      username: z.ZodOptional<z.ZodString>;
 diff --git a/dist/server/routes/schemas.js b/dist/server/routes/schemas.js
-index 9227004..8f79625 100644
+index 9227004c751da8aa3cac5035a3367729f24ffaba..8f796255ec189a00ce129ac3c546adb7990f4244 100644
 --- a/dist/server/routes/schemas.js
 +++ b/dist/server/routes/schemas.js
 @@ -157,6 +157,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
@@ -446,7 +446,7 @@ index 9227004..8f79625 100644
      name: z.string(),
      username: z.string().optional(),
 diff --git a/dist/server/routes/users/get.js b/dist/server/routes/users/get.js
-index c437e51..2f83e30 100644
+index c437e5120e7341e6c7bbe95555f9d02804a00031..2f83e308d2d91cdf94fc7c2405075ceb11d05f8f 100644
 --- a/dist/server/routes/users/get.js
 +++ b/dist/server/routes/users/get.js
 @@ -1,7 +1,7 @@
@@ -468,7 +468,7 @@ index c437e51..2f83e30 100644
      });
  });
 diff --git a/dist/server/routes/users/list.js b/dist/server/routes/users/list.js
-index d8e0ee4..b651ca4 100644
+index d8e0ee4dbe6ea3aecc0f51b509906b5b7d253be4..b651ca4034ecd98788fd59108dd98415477fc01d 100644
 --- a/dist/server/routes/users/list.js
 +++ b/dist/server/routes/users/list.js
 @@ -1,7 +1,7 @@
@@ -490,7 +490,7 @@ index d8e0ee4..b651ca4 100644
          });
      });
 diff --git a/dist/server/services/users.js b/dist/server/services/users.js
-index d2e75e2..bab52be 100644
+index d2e75e2582589f7af69b99cba2fe854ec83041bc..bab52be43f30bbd1a5a7e64ba858b54f3f6d6bb8 100644
 --- a/dist/server/services/users.js
 +++ b/dist/server/services/users.js
 @@ -203,6 +203,10 @@ class DefaultUserManagementService {
@@ -516,7 +516,7 @@ index d2e75e2..bab52be 100644
      }
      async revokeSessions(userId, actorId = this.requestActorId) {
 diff --git a/package.json b/package.json
-index 5463191..a9f3530 100644
+index da0c07441d7e4ba1fed847fb944d5c67f826888a..1da885533b7f6903e57c311031837e35cf3dc832 100644
 --- a/package.json
 +++ b/package.json
 @@ -184,6 +184,9 @@
@@ -530,7 +530,7 @@ index 5463191..a9f3530 100644
        "optional": true
      }
 diff --git a/server/route-kit.ts b/server/route-kit.ts
-index d6abd9c..df612cd 100644
+index d6abd9c232ad1cbcd5f7e42b41f68141be69755f..df612cd9a6ee29183bcd229fc5431b9cd1406d46 100644
 --- a/server/route-kit.ts
 +++ b/server/route-kit.ts
 @@ -58,6 +58,22 @@ import {
@@ -557,7 +557,7 @@ index d6abd9c..df612cd 100644
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
 diff --git a/server/routes/invitations/accept.ts b/server/routes/invitations/accept.ts
-index 8e88713..a8d5ed6 100644
+index 8e88713391b607677cb36c54d38f76f96056326b..a8d5ed6f377ca005aacc9f53a1d27e4701a98e41 100644
 --- a/server/routes/invitations/accept.ts
 +++ b/server/routes/invitations/accept.ts
 @@ -1,7 +1,3 @@
@@ -592,7 +592,7 @@ index 8e88713..a8d5ed6 100644
          )
            throw new ApiError({
 diff --git a/server/routes/preferences/list.ts b/server/routes/preferences/list.ts
-index 2429352..a90e107 100644
+index 2429352d62a372f673cf391c439ccfec79c6c188..a90e107547a1e6568372c8e75a8191128cb4df79 100644
 --- a/server/routes/preferences/list.ts
 +++ b/server/routes/preferences/list.ts
 @@ -1,4 +1,4 @@
@@ -602,7 +602,7 @@ index 2429352..a90e107 100644
  import type { AppPluginApplication } from '@nocobase/app-server/plugins';
  import {
 diff --git a/server/routes/preferences/remove.ts b/server/routes/preferences/remove.ts
-index 774b79d..4460a53 100644
+index 774b79d1d16533398394b6a82c2f3735fb19af4a..4460a536f05eedd355ef27bcf564ddfb8b972445 100644
 --- a/server/routes/preferences/remove.ts
 +++ b/server/routes/preferences/remove.ts
 @@ -1,4 +1,4 @@
@@ -612,7 +612,7 @@ index 774b79d..4460a53 100644
  import type { AppPluginApplication } from '@nocobase/app-server/plugins';
  import {
 diff --git a/server/routes/preferences/set.ts b/server/routes/preferences/set.ts
-index a17fc98..98a8e07 100644
+index a17fc9806ac90e7d77af6eb40313b78b3265a9d1..98a8e07b96767041d099a9d833d5ec48dc539f43 100644
 --- a/server/routes/preferences/set.ts
 +++ b/server/routes/preferences/set.ts
 @@ -1,4 +1,4 @@
@@ -622,7 +622,7 @@ index a17fc98..98a8e07 100644
  import type { AppPluginApplication } from '@nocobase/app-server/plugins';
  import {
 diff --git a/server/routes/preferences/update.ts b/server/routes/preferences/update.ts
-index 9c53405..4eaf120 100644
+index 9c534056f76164cd1cb0477a2a4f49714ff72fcf..4eaf12004aeacd51e71d2b4088daaf94643488c2 100644
 --- a/server/routes/preferences/update.ts
 +++ b/server/routes/preferences/update.ts
 @@ -1,4 +1,4 @@

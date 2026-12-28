@@ -13,6 +13,7 @@ import {
   AppSidebarProvider,
   AppSidebarToggle,
 } from '../../client/layouts/components/app-sidebar';
+import { SettingsTop } from '../../client/layouts/components/settings-top';
 import { NavigationMenu } from '../../client/layouts/components/navigation-menu';
 import {
   ComposedNavigation,
@@ -135,7 +136,12 @@ createRoot(document.getElementById('root')!).render(
         value={createAppSidebarPreferenceStore('/fixture')}
       >
         <AppSidebarProvider>
-          <AppSidebar label='Navigation'>
+          <AppSidebar
+            label='Navigation'
+            top={
+              <SettingsTop query='' onQueryChange={() => {}} showBack={false} />
+            }
+          >
             <NavigationMenu
               items={items}
               label='Menu'

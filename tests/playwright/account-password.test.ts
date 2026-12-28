@@ -59,6 +59,22 @@ test('a fresh browser sees a light Chinese sign-in page with registration disabl
   await expect(page.locator('html')).toHaveClass(/\blight\b/u);
 });
 
+test('the old two-factor guide opens the authentication settings with the second factor off', async ({
+  page,
+}) => {
+  await login(page, adminUsername!, adminPassword!);
+  await expect(page).toHaveURL((url) => [base, `${base}/`].includes(url.href));
+  await page.goto(
+    `${base}/settings/authentication/two-factor?from=bookmark#security`,
+  );
+  await expect(page).toHaveURL(
+    `${base}/settings/authentication?from=bookmark#security`,
+  );
+  await expect(page.getByRole('main')).toContainText(
+    /两步验证\s*已关闭|Two-factor authentication\s*Off/iu,
+  );
+});
+
 test('an administrator resets a password and a member changes it before using the app', async ({
   browser,
   page,

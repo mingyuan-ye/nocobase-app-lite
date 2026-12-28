@@ -1,10 +1,18 @@
 /// <reference lib="dom" />
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureTest, showFixture } from './fixture-page';
+import {
+  expect,
+  test as base,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import path from 'node:path';
 
 const applicationUrl = process.env.APP_URL;
-test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
+base.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/dialog-footer.html`;
+
+const test = fixtureTest(fixture);
 
 async function geometry(page: Page) {
   return page.getByTestId('cancel').evaluate(async (cancel) => {
@@ -103,7 +111,7 @@ for (const kind of [
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto(`${fixture}?kind=${kind}&preset=${preset}`);
+        await showFixture(page, `?kind=${kind}&preset=${preset}`);
         const result = await checkGeometry(page);
         expect(result.cancel.height).toBeCloseTo(result.submit.height, 0);
         expect(result.cancel.minHeight).toBe(preset === 'compact' ? 36 : 40);
@@ -122,8 +130,9 @@ for (const kind of [
       page,
     }) => {
       await page.setViewportSize({ width: 375, height: 667 });
-      await page.goto(
-        `${fixture}?kind=${kind}&long&${language === 'chinese' ? 'chinese&' : ''}dark`,
+      await showFixture(
+        page,
+        `?kind=${kind}&long&${language === 'chinese' ? 'chinese&' : ''}dark`,
       );
       await checkGeometry(page);
       await screenshot(page, `${kind}-375-long-${language}`);
@@ -134,7 +143,7 @@ for (const kind of [
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 900 });
-    await page.goto(`${fixture}?kind=${kind}&pending`);
+    await showFixture(page, `?kind=${kind}&pending`);
     await checkGeometry(page);
     await expect(page.getByTestId('cancel')).toBeDisabled();
     await expect(page.getByTestId('submit')).toBeDisabled();
@@ -152,7 +161,7 @@ for (const kind of ['dialog', 'alert']) {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto(`${fixture}?kind=${kind}&horizontal&chinese`);
+    await showFixture(page, `?kind=${kind}&horizontal&chinese`);
     await checkGeometry(page);
   });
 }
@@ -166,8 +175,9 @@ for (const kind of ['dialog', 'dialog-close', 'alert', 'route', 'drawer']) {
       for (const width of [1440, 375]) {
         for (const language of ['', '&chinese']) {
           await page.setViewportSize({ width, height: 900 });
-          await page.goto(
-            `${fixture}?kind=${kind}&preset=${preset}&grouped${language}`,
+          await showFixture(
+            page,
+            `?kind=${kind}&preset=${preset}&grouped${language}`,
           );
           const { cancel, submit } = await checkGeometry(page);
           for (const action of [cancel, submit]) {
@@ -217,7 +227,7 @@ for (const kind of ['dialog', 'route', 'drawer']) {
   test(`${kind}: link cancel and native form submit remain independent`, async ({
     page,
   }) => {
-    await page.goto(`${fixture}?kind=${kind}`);
+    await showFixture(page, `?kind=${kind}`);
     await checkGeometry(page);
     const cancel = page.getByTestId('cancel');
     await expect(cancel).toHaveAttribute('href', '/instances?filter=recent');
@@ -228,7 +238,7 @@ for (const kind of ['dialog', 'route', 'drawer']) {
       '/instances?filter=recent',
     );
     await expect(page.getByTestId('submit')).toHaveCount(0);
-    await page.goto(`${fixture}?kind=${kind}`);
+    await showFixture(page, `?kind=${kind}`);
     await checkGeometry(page);
     await page.getByLabel('Instance name').fill('New customer portal');
     await expectKeyboardFocus(page.getByTestId('submit'));
@@ -239,9 +249,27 @@ for (const kind of ['dialog', 'route', 'drawer']) {
   });
 }
 
+test('a route drawer titles itself like a sheet, smaller than a centered dialog', async ({
+  page,
+}) => {
+  for (const [kind, size, weight] of [
+    ['dialog', '18px', '600'],
+    ['alert', '18px', '600'],
+    ['route', '18px', '600'],
+    ['drawer', '16px', '500'],
+  ]) {
+    await showFixture(page, `?kind=${kind}`);
+    const title = page.getByRole('heading', {
+      name: 'Create application instance',
+    });
+    await expect(title).toHaveCSS('font-size', size!);
+    await expect(title).toHaveCSS('font-weight', weight!);
+  }
+});
+
 test('route footer stays visible when the body scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto(`${fixture}?kind=route&long`);
+  await showFixture(page, `?kind=route&long`);
   const before = await checkGeometry(page);
   await page.locator('[data-slot=route-overlay-body]').evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -263,16 +291,16 @@ test('route footer stays visible when the body scrolls', async ({ page }) => {
 
 // DialogClose replaces Button's semantic slot just as AlertDialog's actions do.
 test('DialogClose cancels without submitting the form', async ({ page }) => {
-  await page.goto(`${fixture}?kind=dialog-close`);
+  await showFixture(page, `?kind=dialog-close`);
   await checkGeometry(page);
   await page.getByTestId('cancel').click();
   await expect(page.getByTestId('submit')).toHaveCount(0);
   await expect(page.getByTestId('location')).toHaveText('Instance list');
 });
 
-test.describe('phone overlay navigation', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test('Back keeps drafts and closes one layer at a time', async ({ page }) => {
+base.describe('phone overlay navigation', () => {
+  base.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  base('Back keeps drafts and closes one layer at a time', async ({ page }) => {
     await page.goto(fixture + '?kind=mobile');
     // A portal can be visible before the navigation guard commits its history
     // entry. Check both the browser and the rendered route before pressing Back.
