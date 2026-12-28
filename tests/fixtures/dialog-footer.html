@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dialog footer regression</title>
+    <style>
+      :root {
+        --brand-color: __BRAND_COLOR__;
+        --brand-dark: color-mix(in srgb, var(--brand-color) 50%, white);
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

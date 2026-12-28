@@ -1,13 +1,7 @@
-import { fixtureTest, showFixture } from './fixture-page';
-import {
-  expect,
-  test as base,
-  type Locator,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
-base.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
+test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 
 const mobile = {
   viewport: { width: 390, height: 844 },
@@ -15,7 +9,7 @@ const mobile = {
   isMobile: true,
   locale: 'en-US',
 };
-base.use(mobile);
+test.use(mobile);
 
 /** Moves one real finger, slowly and resting before letting go unless it is a flick. Returns the panel's travel. */
 async function drag(
@@ -88,16 +82,16 @@ async function dragOut(
   return drag(page, from, by, { flick, panel });
 }
 
-const test = fixtureTest(
-  `${applicationUrl}/tests/fixtures/touch-gestures.html`,
-  mobile,
-);
+// Each gesture starts with a fresh document and its own focus, pointer and overlay state.
+test.beforeEach(async ({ page }) => {
+  await page.goto(`${applicationUrl}/tests/fixtures/touch-gestures.html`);
+});
+
 test.describe('drawers', () => {
   for (const side of ['right', 'left', 'bottom'] as const) {
     test(`a ${side} sheet follows the finger, slides back and closes`, async ({
       page,
     }) => {
-      await showFixture(page);
       const open = page.getByRole('button', { name: `Open ${side}` });
       await open.tap();
       const panel = page.getByRole('dialog', { name: `Panel ${side}` });
@@ -117,7 +111,6 @@ test.describe('drawers', () => {
   test('a drag asks before it drops unsaved input, and a save locks it', async ({
     page,
   }) => {
-    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const panel = page.getByRole('dialog', { name: 'Edit order' });
     const name = panel.getByRole('textbox', { name: 'Name' });
@@ -141,7 +134,6 @@ test.describe('drawers', () => {
   test('a drag over a picker closes only the picker, and discarding closes the form', async ({
     page,
   }) => {
-    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const form = page.getByRole('dialog', { name: 'Edit order' });
     await form.getByRole('textbox', { name: 'Name' }).fill('Changed');
@@ -165,7 +157,6 @@ test.describe('drawers', () => {
   test('a drag on content that scrolls sideways scrolls it', async ({
     page,
   }) => {
-    await showFixture(page);
     await page.getByRole('link', { name: 'Edit order' }).tap();
     const panel = page.getByRole('dialog', { name: 'Edit order' });
     await opened(panel);
@@ -189,15 +180,14 @@ test.describe('drawers', () => {
   });
 });
 
-base.describe('on a computer', () => {
-  base.use({
+test.describe('on a computer', () => {
+  test.use({
     viewport: { width: 1280, height: 800 },
     hasTouch: false,
     isMobile: false,
   });
 
-  base('a mouse still selects text', async ({ page }) => {
-    await page.goto(`${applicationUrl}/tests/fixtures/touch-gestures.html`);
+  test('a mouse still selects text', async ({ page }) => {
     await page.getByRole('button', { name: 'Open right' }).click();
     const panel = page.getByRole('dialog', { name: 'Panel right' });
     await opened(panel);

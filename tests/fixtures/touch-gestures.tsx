@@ -132,10 +132,4 @@ export default function TouchGestures(): ReactElement {
   );
 }
 
-const root = createRoot(document.getElementById('root')!);
-let instance = 0;
-function mount() {
-  root.render(<TouchGestures key={instance++} />);
-}
-mount();
-window.addEventListener('remount', mount);
+createRoot(document.getElementById('root')!).render(<TouchGestures />);
