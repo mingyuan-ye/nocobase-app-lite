@@ -5,7 +5,9 @@
  * definitions reject wildcards, so the redirects are plain router entries; the destination's own guards still apply.
  */
 export const SETTINGS_REDIRECTS: readonly (readonly [string, string])[] = [
-  // Authentication now manages the second factor directly on its settings page.
+  // Authentication now manages sign-in methods on one protected settings page.
+  ['/settings/authentication/sso', '/settings/authentication'],
+  ['/settings/authentication/passkey', '/settings/authentication'],
   ['/settings/authentication/two-factor', '/settings/authentication'],
   ['/settings/sharing-rules', '/settings/default-access'],
   ['/settings/restriction-rules', '/settings/default-access'],

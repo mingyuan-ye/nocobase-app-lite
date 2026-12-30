@@ -25,21 +25,22 @@ describe('app client routes', () => {
         '/me/preferences',
         '/me/security',
         '/settings/authentication',
-        '/settings/authentication/passkey',
-        '/settings/authentication/sso',
         '/settings/automation/schedules',
       ]),
     );
   });
 
-  it('keeps two-factor guide bookmarks pointing at the protected authentication page', async () => {
-    const { routes } = await resolveAppRuntime(appRuntime);
-    const target = settingsRedirectTarget(
-      '/settings/authentication/two-factor',
-    );
-    expect(target).toBe('/settings/authentication');
-    expect(pagePaths(routes)).toContain(target);
-  });
+  it.each(['two-factor', 'sso', 'passkey'])(
+    'keeps %s guide bookmarks pointing at the protected authentication page',
+    async (guide) => {
+      const { routes } = await resolveAppRuntime(appRuntime);
+      const target = settingsRedirectTarget(
+        `/settings/authentication/${guide}`,
+      );
+      expect(target).toBe('/settings/authentication');
+      expect(pagePaths(routes)).toContain(target);
+    },
+  );
 
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to

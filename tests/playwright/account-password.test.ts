@@ -59,17 +59,19 @@ test('a fresh browser sees a light Chinese sign-in page with registration disabl
   await expect(page.locator('html')).toHaveClass(/\blight\b/u);
 });
 
-test('the old two-factor guide opens the authentication settings with the second factor off', async ({
+test('old sign-in guides open the protected authentication settings with the second factor off', async ({
   page,
 }) => {
   await login(page, adminUsername!, adminPassword!);
   await expect(page).toHaveURL((url) => [base, `${base}/`].includes(url.href));
-  await page.goto(
-    `${base}/settings/authentication/two-factor?from=bookmark#security`,
-  );
-  await expect(page).toHaveURL(
-    `${base}/settings/authentication?from=bookmark#security`,
-  );
+  for (const guide of ['two-factor', 'sso', 'passkey']) {
+    await page.goto(
+      `${base}/settings/authentication/${guide}?from=bookmark#security`,
+    );
+    await expect(page).toHaveURL(
+      `${base}/settings/authentication?from=bookmark#security`,
+    );
+  }
   await expect(page.getByRole('main')).toContainText(
     /两步验证\s*已关闭|Two-factor authentication\s*Off/iu,
   );
