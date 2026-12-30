@@ -263,18 +263,19 @@ index 1ddca3081a44b01d7b9b291f4d01dfe584820c7e..12fd69545d3fa46ef1d4c7e9159561b4
      readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
  }
 diff --git a/dist/server/route-kit.d.ts b/dist/server/route-kit.d.ts
-index a1f99ad2135bde5af9a7ca526641b68345b82615..eb0c5ed31f6fb152af5d97610c431a7c144a3763 100644
+index a1f99ad2135bde5af9a7ca526641b68345b82615..6890be2653eba4b78775fbd008c8d3483a39c3a8 100644
 --- a/dist/server/route-kit.d.ts
 +++ b/dist/server/route-kit.d.ts
-@@ -12,6 +12,7 @@ import { type AuthorizedContext } from './routes/support.js';
+@@ -12,6 +12,8 @@ import { type AuthorizedContext } from './routes/support.js';
  import { type ManagedUser, type UserManagementService } from './tokens.js';
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
++export declare function isApiKeySession(auth: AuthSession, headers: Headers): boolean;
 +export declare function requireSignInSession(): MiddlewareHandler<AuthEnv>;
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
   * the caller's authorization context (`authz`). A route's handlers get it from the kit's middleware; the route file
-@@ -23,7 +24,8 @@ export interface UsersApiEnv {
+@@ -23,7 +25,8 @@ export interface UsersApiEnv {
      };
  }
  /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
@@ -285,18 +286,27 @@ index a1f99ad2135bde5af9a7ca526641b68345b82615..eb0c5ed31f6fb152af5d97610c431a7c
  export declare function userView(context: Context<UsersApiEnv>, user: ManagedUser): ManagedUser | ReturnType<typeof toDirectoryUser>;
  /** An operation the user-management audit log names, with its translated label. */
 diff --git a/dist/server/route-kit.js b/dist/server/route-kit.js
-index 2501f6e0fe18e0fb2c4bd6b3e7f41baa538845d6..ca6ed493d99274cc8a7058ac23962000e71b2492 100644
+index 2501f6e0fe18e0fb2c4bd6b3e7f41baa538845d6..86f465b4d85f112122e5c2e5e11dfa935abbd6c8 100644
 --- a/dist/server/route-kit.js
 +++ b/dist/server/route-kit.js
-@@ -22,6 +22,49 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
+@@ -22,6 +22,58 @@ import { toInvitationTokenError, toUserScopeApiError, toUsersApiError, } from '.
  import { userManagementServiceToken, } from './tokens.js';
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
++// Match API Keys even when the application gives its key header a custom name.
++export function isApiKeySession(auth, headers) {
++  const token = auth?.session.token;
++  if (!token) return false;
++  for (const value of headers.values()) {
++    if (value === token) return true;
++  }
++  return false;
++}
++
 +// Preferences require a human session even when the optional API Keys plugin is installed.
 +export function requireSignInSession() {
 +  return async (context, next) => {
-+    const key = context.req.header('x-api-key');
-+    if (key && context.get('auth')?.session.token === key) {
++    if (isApiKeySession(context.get('auth'), context.req.raw.headers)) {
 +      return apiErrorHandler(new ApiError({
 +        status: 'PERMISSION_DENIED',
 +        reason: 'API_KEY_SESSION_FORBIDDEN',
@@ -338,7 +348,7 @@ index 2501f6e0fe18e0fb2c4bd6b3e7f41baa538845d6..ca6ed493d99274cc8a7058ac23962000
  /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
  export function toDirectoryUser(user) {
      return {
-@@ -49,7 +92,8 @@ export function userView(context, user) {
+@@ -49,7 +101,8 @@ export function userView(context, user) {
   * anonymous request learns nothing else about the route.
   */
  export function requireSignIn(container, options = {}) {
@@ -349,19 +359,25 @@ index 2501f6e0fe18e0fb2c4bd6b3e7f41baa538845d6..ca6ed493d99274cc8a7058ac23962000
  /**
   * Check availability before validation. PATCH selects the policies it actually
 diff --git a/dist/server/routes/invitations/accept.js b/dist/server/routes/invitations/accept.js
-index e48437383cba825e7f31ba8283be48fc16e0192f..922bfc5506eb1eac2810fbeebebbf95d1b6611ed 100644
+index e48437383cba825e7f31ba8283be48fc16e0192f..3fad89b705338623222bb786d6ddddc44d487092 100644
 --- a/dist/server/routes/invitations/accept.js
 +++ b/dist/server/routes/invitations/accept.js
-@@ -1,4 +1,3 @@
+@@ -1,9 +1,8 @@
 -import { isApiKeySession, scopedApiKeysToken, } from '@nocobase/app-plugin-api-keys/server';
  import { authenticationToken } from '@nocobase/app-plugin-authentication';
  import { loggingToken } from '@nocobase/app-server/logging';
  import { ApiError, apiErrorResponse, apiErrorResponses, apiValidator, apiRateLimitMiddleware, cliRoute, dataResponse, defineApiRoutes, describeRoute, } from '@nocobase/app-server/router';
+ import { Hono } from 'hono';
+-import { AcceptedInvitationSchema, AcceptInvitationInput, handleInvitationTokenError, invitationTokenLimit, } from '@nocobase/app-plugin-users/server/route-kit';
++import { AcceptedInvitationSchema, AcceptInvitationInput, handleInvitationTokenError, invitationTokenLimit, isApiKeySession, } from '@nocobase/app-plugin-users/server/route-kit';
+ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+ /**
+  * `POST /api/users/invitations/accept`: creates the invited account, or joins the signed-in one. Public on purpose:
 @@ -34,12 +33,18 @@ const usersAcceptInvitation = defineApiRoutes(({ container }) => {
      }), apiValidator('json', AcceptInvitationInput), async (context) => {
          checkToken(context.req.valid('json').token);
          const auth = context.get('auth');
-+        // Keep the plugin's custom key-header check when the optional peer is installed.
++        // Keep the plugin's credential scope check when the optional peer is installed.
 +        const keys = auth && await import('@nocobase/app-plugin-api-keys/server').catch((error) => {
 +            if (error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes("Cannot find package '@nocobase/app-plugin-api-keys'"))
 +                return undefined;
@@ -369,9 +385,8 @@ index e48437383cba825e7f31ba8283be48fc16e0192f..922bfc5506eb1eac2810fbeebebbf95d
 +        });
          if (auth &&
              ((await authentication.isScopedSession(auth, context.req.raw)) ||
--                isApiKeySession(auth, context.req.raw.headers) ||
+                 isApiKeySession(auth, context.req.raw.headers) ||
 -                (container.has(scopedApiKeysToken) &&
-+                (context.req.header('x-api-key') && auth.session.token === context.req.header('x-api-key')) ||
 +                (keys && container.has(keys.scopedApiKeysToken) &&
                      (await container
 -                        .resolve(scopedApiKeysToken)
@@ -516,7 +531,7 @@ index d2e75e2582589f7af69b99cba2fe854ec83041bc..bab52be43f30bbd1a5a7e64ba858b54f
      }
      async revokeSessions(userId, actorId = this.requestActorId) {
 diff --git a/package.json b/package.json
-index da0c07441d7e4ba1fed847fb944d5c67f826888a..1da885533b7f6903e57c311031837e35cf3dc832 100644
+index 393bf00930127d87f0ffc901fb15ec5c894e702e..2cca87fc48f18db8c52bd2661d1dad22a6f7fd41 100644
 --- a/package.json
 +++ b/package.json
 @@ -184,6 +184,9 @@
@@ -530,18 +545,27 @@ index da0c07441d7e4ba1fed847fb944d5c67f826888a..1da885533b7f6903e57c311031837e35
        "optional": true
      }
 diff --git a/server/route-kit.ts b/server/route-kit.ts
-index d6abd9c232ad1cbcd5f7e42b41f68141be69755f..df612cd9a6ee29183bcd229fc5431b9cd1406d46 100644
+index d6abd9c232ad1cbcd5f7e42b41f68141be69755f..443e2efdc0987077f03b2418b91d087af920506a 100644
 --- a/server/route-kit.ts
 +++ b/server/route-kit.ts
-@@ -58,6 +58,22 @@ import {
+@@ -58,6 +58,31 @@ import {
  
  export * from './routes/schemas.js';
  export { requireUserAction } from './routes/support.js';
++// Match API Keys even when the application gives its key header a custom name.
++export function isApiKeySession(auth: AuthSession, headers: Headers): boolean {
++  const token = auth?.session.token;
++  if (!token) return false;
++  for (const value of headers.values()) {
++    if (value === token) return true;
++  }
++  return false;
++}
++
 +// Preferences require a human session even when the optional API Keys plugin is installed.
 +export function requireSignInSession(): MiddlewareHandler<AuthEnv> {
 +  return async (context, next) => {
-+    const key = context.req.header('x-api-key');
-+    if (key && context.get('auth')?.session.token === key) {
++    if (isApiKeySession(context.get('auth'), context.req.raw.headers)) {
 +      return apiErrorHandler(new ApiError({
 +        status: 'PERMISSION_DENIED',
 +        reason: 'API_KEY_SESSION_FORBIDDEN',
@@ -557,7 +581,7 @@ index d6abd9c232ad1cbcd5f7e42b41f68141be69755f..df612cd9a6ee29183bcd229fc5431b9c
  /**
   * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
 diff --git a/server/routes/invitations/accept.ts b/server/routes/invitations/accept.ts
-index 8e88713391b607677cb36c54d38f76f96056326b..a8d5ed6f377ca005aacc9f53a1d27e4701a98e41 100644
+index 8e88713391b607677cb36c54d38f76f96056326b..3264364bf85951dd7622b007a4142fe777c30ea2 100644
 --- a/server/routes/invitations/accept.ts
 +++ b/server/routes/invitations/accept.ts
 @@ -1,7 +1,3 @@
@@ -568,11 +592,18 @@ index 8e88713391b607677cb36c54d38f76f96056326b..a8d5ed6f377ca005aacc9f53a1d27e47
  import { authenticationToken } from '@nocobase/app-plugin-authentication';
  import { loggingToken } from '@nocobase/app-server/logging';
  import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-@@ -69,13 +65,19 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
+@@ -23,5 +19,6 @@ import {
+   AcceptInvitationInput,
+   handleInvitationTokenError,
+   invitationTokenLimit,
++  isApiKeySession,
+ } from '@nocobase/app-plugin-users/server/route-kit';
+ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+@@ -69,13 +66,19 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
        async (context) => {
          checkToken(context.req.valid('json').token);
          const auth = context.get('auth');
-+        // Keep the plugin's custom key-header check when the optional peer is installed.
++        // Keep the plugin's credential scope check when the optional peer is installed.
 +        const keys = auth && await import('@nocobase/app-plugin-api-keys/server').catch((error) => {
 +            if (error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND' && error.message.includes("Cannot find package '@nocobase/app-plugin-api-keys'"))
 +                return undefined;
@@ -581,9 +612,8 @@ index 8e88713391b607677cb36c54d38f76f96056326b..a8d5ed6f377ca005aacc9f53a1d27e47
          if (
            auth &&
            ((await authentication.isScopedSession(auth, context.req.raw)) ||
--            isApiKeySession(auth, context.req.raw.headers) ||
+             isApiKeySession(auth, context.req.raw.headers) ||
 -            (container.has(scopedApiKeysToken) &&
-+            (context.req.header('x-api-key') && auth.session.token === context.req.header('x-api-key')) ||
 +            (keys && container.has(keys.scopedApiKeysToken) &&
                (await container
 -                .resolve(scopedApiKeysToken)

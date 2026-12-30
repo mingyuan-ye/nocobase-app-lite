@@ -2,12 +2,12 @@
 
 ## 基线与默认设置
 
-本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.17`。新项目保留八个插件：
+本仓库基于 NocoBase 3 官方模板 `@nocobase/app-template-default` `3.0.0-beta.18`。新项目保留八个插件：
 
 - `authentication`、`authorization`、`authz-default-access`、`users` 提供登录、角色权限、默认数据范围和用户管理。
 - `scheduler`、`i18n`、`concurrency`、`message-broker` 提供定时任务、多语言、并发控制和消息代理。
 
-精简模板移除了官方默认启用的 `department`、`agents`、`notification`、`notification-in-app`、`notification-providers`、`notification-web-push`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config` 和 `template-print`，以及仅预装的 `approvals`、`knowledge`、`mail`、`table-views`。官方已不再预装 `verification`。接入真实业务流程时再添加流程管理页面。
+精简模板移除了官方默认启用的 `department`、`agents`、`notification`、`notification-in-app`、`notification-providers`、`notification-web-push`、`database-explorer`、`api-keys`、`foundation`、`authz-sharing-rules`、`authz-restriction-rules`、`file`、`config` 和 `template-print`，以及仅预装的 `approvals`、`auth-passkey`、`knowledge`、`mail`、`table-views`。官方已不再预装 `verification`。接入真实业务流程时再添加流程管理页面。
 
 新项目默认使用简体中文和浅色主题。访客自助注册默认关闭，管理员可在“用户”中创建账号，或配置邮件发送后发出邀请。数据库默认使用 PostgreSQL，运行 `pnpm nocobase config init --dialect postgres` 后，在 `config.yml` 中填写实际连接。若本地项目使用 SQLite，初始化时改用 `--dialect sqlite`，示例配置也保留了 SQLite 注释。
 
@@ -24,6 +24,8 @@
 从 `3.0.0-beta.15` 升级到 `3.0.0-beta.17` 时，先停写、备份数据库和对应代码，再预检迁移与校验和。八插件基线只新增认证迁移 `202612250001_create_two_factor`，无需修复历史校验和。它为用户增加两步验证标记，并创建验证信息表。已自行接入两步验证的项目应先核对已有表结构并保留原认证密钥。回退时同时恢复数据库和代码。
 
 两步验证默认关闭。原指南地址 `/settings/authentication/two-factor` 现在转到「系统设置 → 身份认证」。精简模板没有启用配置存储，需要在 `config.yml` 中设置 `auth.authenticators.two-factor.enabled` 并重启才能开启。用户随后可在「个人设置 → 账号与安全」自行绑定。自定义登录页需同时处理密码登录开关和验证码输入步骤。
+
+从 `3.0.0-beta.17` 升级到 `3.0.0-beta.18` 时，八插件基线没有新增迁移或种子，也无需修复历史校验和。已有项目仍需备份并执行迁移与校验和预检。认证插件移除了单点登录和通行密钥指南，原地址 `/settings/authentication/sso` 和 `/settings/authentication/passkey` 转到「系统设置 → 身份认证」，保留查询参数和锚点。自行接管过这两个页面的项目需检查路由和链接。精简模板未预装通行密钥插件，不显示启用提示。
 
 ## 项目首页
 
@@ -60,6 +62,7 @@ pnpm nocobase skills sync
 
 | 插件                                             | 用途                                                                      |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `auth-passkey`                                   | 通过设备解锁或安全密钥登录，建议在 HTTPS 域名固定并有账号恢复方案后启用   |
 | `department`                                     | 部门树、成员和职务管理，适用于按部门选择成员或限定数据范围的项目          |
 | `approvals`                                      | 审批表单设计、版本化审批流程和审批中心，适用于有独立审批业务的项目        |
 | `file`                                           | 上传图片和文件                                                            |
@@ -100,7 +103,8 @@ pnpm nocobase skills sync
 
 ## 版本记录
 
-- 待发布的 `v1.16.0` 同步官方模板 `3.0.0-beta.17`。官方启用 22 个插件、预装 4 个，无新增。精简模板仍保留八个插件、原页面入口、四项默认设置及账号密码规则。更新登录方式、列表空状态与错误提示、表单校验和手机端抽屉手势。
+- 待发布的 `v1.17.0` 同步官方模板 `3.0.0-beta.18`。官方启用 22 个插件、预装 5 个，新增预装的 `auth-passkey` 未加入精简模板。保留八个插件、原菜单、四项默认设置和账号密码规则。侧栏、面包屑和手机抽屉支持从右向左布局，登录按钮可使用认证方式提供的完整文案。
+- `v1.16.0` 同步官方模板 `3.0.0-beta.17`。官方启用 22 个插件、预装 4 个，无新增。精简模板仍保留八个插件、原页面入口、四项默认设置及账号密码规则。更新登录方式、列表空状态与错误提示、表单校验和手机端抽屉手势。
 - `v1.13.0` 同步官方模板 `3.0.0-beta.15`，更新登录入口、侧栏返回、手机页头和弹窗按钮布局，增加日语支持。官方仍启用 22 个插件、预装 4 个插件，无新增。精简模板保留八个插件、原有页面、四项默认设置和账号密码规则。
 - `v1.12.0` 同步官方模板 `3.0.0-beta.12`，更新登录方式配置、设置导航、表格筛选和弹层，保留项目概览、应用版本与账号安全行为。官方将 `template-print` 从预装改为服务端启用，将 `mail` 从启用改为预装。精简模板仍不包含这两项。
 - `v1.11.0` 同步官方模板 `3.0.0-beta.11`，更新侧栏、页头和账号菜单配置、审计日志保留设置与定时任务管理。官方新增的 `department` 和预装的 `approvals` 均未加入。保留八个插件、原有页面、四项默认设置和账号安全行为。

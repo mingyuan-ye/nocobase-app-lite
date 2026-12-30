@@ -42,7 +42,12 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
 
 const authenticators = vi.hoisted(() => ({
   challenge: null as { title: string } | null,
-  buttons: [] as { id: string; label: string; onClick: () => void }[],
+  buttons: [] as {
+    id: string;
+    label: string;
+    text?: string;
+    onClick: () => void;
+  }[],
   methods: [] as { id: string; label: string; content: string }[],
 }));
 
@@ -108,7 +113,15 @@ describe('application authentication pages', () => {
 
   it('shows the forms and buttons of enabled authenticators beside the password form', () => {
     const onClick = vi.fn();
-    authenticators.buttons = [{ id: 'corp', label: 'Acme SSO', onClick }];
+    authenticators.buttons = [
+      { id: 'corp', label: 'Acme SSO', onClick },
+      {
+        id: 'custom',
+        label: 'Example',
+        text: 'Use my company account',
+        onClick,
+      },
+    ];
     authenticators.methods = [
       { id: 'ldap', label: 'Directory', content: 'Directory form' },
     ];
@@ -122,6 +135,9 @@ describe('application authentication pages', () => {
         screen.getByRole('button', { name: 'Continue with Acme SSO' }),
       );
       expect(onClick).toHaveBeenCalledOnce();
+      expect(
+        screen.getByRole('button', { name: 'Use my company account' }),
+      ).toBeVisible();
     } finally {
       authenticators.buttons = [];
       authenticators.methods = [];

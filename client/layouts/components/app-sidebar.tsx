@@ -35,8 +35,8 @@ import { useShellKeyboardFit } from '../use-shell-keyboard-fit.js';
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';
 
-// The layouts compose shadcn's Sidebar without editing `components/ui/sidebar.tsx`, so the primitive stays as the
-// shadcn CLI writes it and can be updated from the registry. Everything the template needs differently is done here.
+// The layouts compose shadcn's Sidebar. The primitive uses logical sides for right-to-left languages
+// and keeps no cookie. Apply other application customizations here.
 
 /**
  * The shell's sidebar state: shadcn's provider, with the desktop icon mode kept in the shared sidebar preference
@@ -139,7 +139,7 @@ export function AppSidebar({
     <SidebarHeader
       className={cn(
         'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
-        // Align the back arrow's left edge (px-3 + pl-1) and the compact brand mark's right edge (px-3 + 1-unit inner inset)
+        // Align the back arrow's start edge (px-3 + ps-1) and the compact brand mark's end edge (px-3 + 1-unit inner inset)
         // with the sidebar's 4-unit inset shared by PersonalSettingsIdentity and AppSidebarFooter.
         headerSlot ? 'gap-1.5 px-3' : 'px-5',
         'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
@@ -301,7 +301,7 @@ export function AppSidebarToggle(): ReactElement {
       size='icon'
       variant='ghost'
     >
-      <PanelLeft />
+      <PanelLeft className='rtl:rotate-180' />
     </Button>
   );
 }

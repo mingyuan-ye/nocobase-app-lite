@@ -84,6 +84,13 @@ test('preferences reject a key-backed identity and allow an independent sign-in 
   expect(await denied.json()).toMatchObject({
     error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
   });
+  const custom = await router.request('/', {
+    headers: { 'x-api-key': randomUUID(), 'x-project-key': token },
+  });
+  expect(custom.status).toBe(403);
+  expect(await custom.json()).toMatchObject({
+    error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+  });
   expect((await router.request('/')).status).toBe(204);
   expect(
     (await router.request('/', { headers: { 'x-api-key': randomUUID() } }))
