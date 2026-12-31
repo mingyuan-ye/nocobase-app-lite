@@ -1,6 +1,7 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhCN: AppServerResource = {
+  identity: { title: '邮箱授权', manage: '管理邮箱授权' },
   scheduler: {
     prune: {
       title: '清理提交回执',

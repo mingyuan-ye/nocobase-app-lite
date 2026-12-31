@@ -1,0 +1,8 @@
+{
+  "features": {
+    "oidcLogin": false,
+    "oidcAdmission": "allowlist",
+    "appCenter": false,
+    "appCenterAccessMode": "granted"
+  }
+}

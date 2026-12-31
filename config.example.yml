@@ -313,3 +313,23 @@ logging:
     enabled: true
     # Set true for human-readable terminal output.
     pretty: false
+
+# 公司邮箱登录。首次授权也适用于系统管理员。回调路径为应用地址下的 /api/auth/callback/toy666。
+identity:
+  oidc:
+    enabled: false # 项目是否计划接入，凭据齐全自动开启
+    activation: '' # AUTH_TOY666_ENABLED 留空自动判断，false 强制关闭
+    redirectUri: '' # AUTH_TOY666_REDIRECT_URI 默认为 APP_PUBLIC_ORIGIN + APP_BASE_PATH + /api/auth/callback/toy666
+    issuer: https://mail.toy666.me # AUTH_TOY666_ISSUER
+    clientId: '' # AUTH_TOY666_CLIENT_ID
+    clientSecret: '' # AUTH_TOY666_CLIENT_SECRET，仅通过环境变量或密钥管理注入
+    allowedEmailDomain: toy666.me # 仅限该域名，子域名不匹配
+    admission: allowlist # AUTH_TOY666_ADMISSION，allowlist 需要预先授权，domain 开放给本域已验证邮箱
+    defaultRoles: [] # AUTH_TOY666_DEFAULT_ROLES，逗号分隔，domain 模式首次登录分配的角色键
+    adminRoles: [] # 系统管理员除 root 外的角色，每次登录同步
+    passwordLogin: admin-only # AUTH_TOY666_PASSWORD_LOGIN，admin-only 仅未绑定的 root 可用，off 完全关闭
+  systemAdmins: zia@toy666.me # AUTH_TOY666_ADMINS，逗号分隔，获得 root
+
+appcenter:
+  enabled: false # APPCENTER_ENABLED 仅记录和校验，要求开启 OIDC
+  accessMode: granted # 预留授权模式
