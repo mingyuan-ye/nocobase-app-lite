@@ -1,3 +1,4 @@
+import IdentityInfo from './commands/lib/identity-info.js';
 import IdentitySetup from './commands/lib/identity-setup.js';
 import {
   defineCliPlugin,
@@ -10,6 +11,7 @@ import {
 const cliPlugins: AppCliPlugins = defineCliPlugins([
   defineCliPlugin({
     packageName: '@app/identity-cli',
+    commands: { info: IdentityInfo },
     devCommands: { setup: IdentitySetup },
   }),
 ]);

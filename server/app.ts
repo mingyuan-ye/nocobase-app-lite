@@ -1,3 +1,7 @@
+import {
+  configureIdentity,
+  loginMiddleware,
+} from './modules/identity-oidc/index.js';
 import { AuditProvider } from '@nocobase/audit/runtime';
 import type { Application } from '@nocobase/app-server/application';
 import { DatabaseProvider } from '@nocobase/app-server/database';
@@ -27,7 +31,9 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 import { accountPasswordMiddleware } from './providers/account-password.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
+  const oidc = configureIdentity(runtime.config);
   const app = createAppFromRuntime(runtime);
+  if (oidc) app.addApiMiddleware(loginMiddleware);
 
   app.addServiceProvider(DatabaseProvider);
   app.addServiceProvider(I18nProvider);

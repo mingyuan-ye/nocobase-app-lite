@@ -51,7 +51,7 @@ export async function setup(root: string, answers: Answers) {
   const updates = {
     'identity.oidc.enabled': oidcLogin,
     'identity.oidc.admission': oidcAdmission,
-    'identity.systemAdmins': [...list].join(','),
+    ...(oidcLogin ? { 'identity.systemAdmins': [...list].join(',') } : {}),
     'appcenter.enabled': appCenter,
     'appcenter.accessMode': 'granted',
   };

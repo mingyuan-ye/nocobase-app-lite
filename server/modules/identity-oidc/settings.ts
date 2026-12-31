@@ -34,6 +34,8 @@ export const rolesSchema = z
 export const identitySchema = z.object({
   oidc: z.object({
     enabled: z.boolean(),
+    activation: z.string(),
+    redirectUri: z.union([z.literal(''), z.url({ protocol: /^https?$/u })]),
     issuer: z
       .url({ protocol: /^https$/u })
       .transform((s) => s.replace(/\/$/u, '')),
@@ -55,3 +57,8 @@ export const identitySchema = z.object({
   systemAdmins: z.string(),
 });
 export type IdentitySettings = z.infer<typeof identitySchema>;
+export function parseRoles(value: unknown) {
+  return rolesSchema.parse(
+    typeof value === 'string' ? JSON.parse(value) : value,
+  );
+}
