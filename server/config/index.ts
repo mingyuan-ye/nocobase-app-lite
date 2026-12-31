@@ -1,3 +1,4 @@
+import { identity, appcenter } from './identity.js';
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
 import mailers from './mailers.js';
 import {
@@ -30,6 +31,8 @@ import users from './users.js';
 const audit = defineAuditConfig();
 
 const defaultConfigs: AppConfigFactory<{
+  identity: ReturnType<typeof identity>;
+  appcenter: ReturnType<typeof appcenter>;
   mailers: ReturnType<typeof mailers>;
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
@@ -55,6 +58,8 @@ const defaultConfigs: AppConfigFactory<{
   snowflake: ReturnType<typeof snowflake>;
   users: ReturnType<typeof users>;
 }> = defaultAppConfigs({
+  identity,
+  appcenter,
   mailers,
   auth,
   authorization,

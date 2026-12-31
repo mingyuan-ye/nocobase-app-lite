@@ -43,6 +43,8 @@ tests/                    Tests; never beside the source
 
 ## Index
 
+- [Identity and App Center](.agents/rules/identity-and-appcenter.md) covers login setup and admission.
+
 Read the matching rules before editing. For upgrades, read the upgrade Skill before any change and reconcile the target's instructions. Never overwrite the application with a fresh template.
 
 - [Application](docs/development/application.md) covers structure, plugins, dependencies, CLI, scaffolding changes, upgrades and verification.

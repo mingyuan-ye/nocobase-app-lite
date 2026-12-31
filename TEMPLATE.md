@@ -96,12 +96,22 @@ pnpm nocobase skills sync
 把以下整段粘贴到 Studio 新建项目的“根据提示词”初始化方式。提示词使用模板仓库中版本号最大的 `vX.Y.Z` 标签。
 
 ```text
-用 https://github.com/mingyuan-ye/nocobase-app-lite.git 中版本号最大的 vX.Y.Z 标签初始化当前 Studio 项目。先用 git ls-remote --tags 列出标签并选定版本号最大的一个，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
+先核对末尾登录方式必填项。用 https://github.com/mingyuan-ye/nocobase-app-lite.git 中版本号最大的 vX.Y.Z 标签初始化当前 Studio 项目。先用 git ls-remote --tags 列出标签并选定版本号最大的一个，再用 git archive 导出它的受版本控制文件，原样解包到当前新仓库根目录。保留当前新仓库的 .git，不复制模板仓库的 .git，也不覆盖已有业务文件。不要改用 main 或重新运行官方脚手架。
 
-把 package.json 的 name 改为符合 npm 命名规则的新项目名，并把以下两处模板包名 nocobase-app-lite 改为同一个新项目名：client/runtime.ts 中的 packageName，client/service-provider.ts 中的 name（形如 `<新项目名>/client`）。改完后确认 client、server、database、cli 目录下不再出现 nocobase-app-lite。把 displayName 和 branding/brand.json 中的 name 改为 Studio 新项目的显示名称。按 README.MD 的「设置项目品牌」替换品牌素材。运行 pnpm install 生成或更新 pnpm-lock.yaml，运行 pnpm branding 导出图标和清单，再运行 pnpm test 并确认全部通过（tests/project/template-package-name.test.ts 会检查上述改名），保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
+把 package.json 的 name 改为符合 npm 命名规则的新项目名，并把以下两处模板包名 nocobase-app-lite 改为同一个新项目名：client/runtime.ts 中的 packageName，client/service-provider.ts 中的 name（形如 `<新项目名>/client`）。改完后确认 client、server、database、cli 目录下不再出现 nocobase-app-lite。把 displayName 和 branding/brand.json 中的 name 改为 Studio 新项目的显示名称。按 README.MD 的「设置项目品牌」替换品牌素材。运行 pnpm install 生成或更新 pnpm-lock.yaml，运行 pnpm branding 导出图标和清单，按末尾答案配置登录方式，再运行 pnpm test 并确认全部通过（tests/project/template-package-name.test.ts 会检查上述改名），保留模板的插件清单和默认设置。把源码和锁文件提交并推送到 Studio 为本次初始化指定的分支，回报实际使用的模板标签和推送的提交。
+
+【登录方式（必填）】
+- OIDC 登录（toy666.me 邮箱）：是 / 否
+- 准入方式（开 OIDC 时填）：授权名单 / 全员
+- 接入应用中心：是 / 否（选"是"时 OIDC 必须为"是"）
+- 系统管理员邮箱（开 OIDC 时填）：
+初始化时运行 pnpm nocobase identity setup 并传入以上答案。
+有任何一项没填或填错，就停止初始化，把任务设为"阻塞"，并在任务评论里列出缺少的项，不要替负责人决定。
 ```
 
 ## 版本记录
+
+- 待发布（登录模块需求标记为 `v1.8.0`，该标签已用于历史版本，正式标签待定）。内置默认关闭的公司邮箱登录、邮箱授权和初始化命令，预留应用中心配置。启用前参见[登录方式规则](.agents/rules/identity-and-appcenter.md)。
 
 - 待发布的 `v1.17.0` 同步官方模板 `3.0.0-beta.18`。官方启用 22 个插件、预装 5 个，新增预装的 `auth-passkey` 未加入精简模板。保留八个插件、原菜单、四项默认设置和账号密码规则。侧栏、面包屑和手机抽屉支持从右向左布局，登录按钮可使用认证方式提供的完整文案。
 - `v1.16.0` 同步官方模板 `3.0.0-beta.17`。官方启用 22 个插件、预装 4 个，无新增。精简模板仍保留八个插件、原页面入口、四项默认设置及账号密码规则。更新登录方式、列表空状态与错误提示、表单校验和手机端抽屉手势。
