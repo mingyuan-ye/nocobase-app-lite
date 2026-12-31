@@ -1,5 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createAppTest, createTestApp } from '@nocobase/app-testing/server';
+import {
+  createAppTest,
+  createTestApp,
+  createTestAppConfig,
+} from '@nocobase/app-testing/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { auditServiceToken } from '@nocobase/audit';
 import {
@@ -9,6 +13,10 @@ import {
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
 import { it, expect, vi, describe, onTestFinished as cleanup } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
+import {
+  callbackDescription,
+  identityInfo,
+} from '../../server/modules/identity-oidc/status.js';
 
 const origin = 'http://localhost';
 const issuer = 'https://mail.test';
@@ -100,7 +108,10 @@ async function approveDevice(request: RequestApp, headers: { cookie: string }) {
     );
 }
 
-async function mockProvider(request: RequestApp) {
+async function mockProvider(
+  request: RequestApp,
+  redirectUri = origin + '/main/api/auth/callback/toy666',
+) {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = await exportJWK(publicKey);
   let claims: JWTPayload = {};
@@ -136,6 +147,7 @@ async function mockProvider(request: RequestApp) {
           const body = new URLSearchParams(await req.text());
           const grant = pending.get(body.get('code')!);
           expect(grant).toBeDefined();
+          expect(body.get('redirect_uri')).toBe(redirectUri);
           expect(body.get('client_secret') === secret).toBe(true);
           expect(
             createHash('sha256')
@@ -183,9 +195,7 @@ async function mockProvider(request: RequestApp) {
       expect(params.get('response_type')).toBe('code');
       expect(params.get('scope')).toBe('openid profile email');
       expect(params.get('code_challenge_method')).toBe('S256');
-      expect(params.get('redirect_uri')).toBe(
-        origin + '/main/api/auth/callback/toy666',
-      );
+      expect(params.get('redirect_uri')).toBe(redirectUri);
       const nonce = params.get('nonce');
       expect(nonce).toBeTruthy();
       const code = randomUUID();
@@ -696,9 +706,157 @@ const credentials = {
   AUTH_TOY666_CLIENT_ID: 'test-client',
   AUTH_TOY666_CLIENT_SECRET: secret,
 };
+
+describe('proxy path rewrite', () => {
+  const proxyCallback = 'https://proxy.test/mail/callback';
+  const test = cloudMailTest('domain', {
+    AUTH_TOY666_REDIRECT_URI: proxyCallback,
+  });
+  test('uses the configured proxy callback for settings, authorization and code exchange', async ({
+    app,
+    request,
+    testApp,
+    onTestFinished,
+  }) => {
+    await rolesForTest(app);
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const { data } = await (await admin.fetch('/identity/info')).json();
+    expect(data.redirectUri).toBe(proxyCallback);
+    const provider = await mockProvider(request, data.redirectUri);
+    onTestFinished(provider.close);
+    const { session } = await provider.login({
+      sub: 'proxy',
+      email: 'proxy@toy666.me',
+      email_verified: true,
+    });
+    expect(session.user.email).toBe('proxy@toy666.me');
+  });
+});
+
+it('preserves password restrictions across provider shutdown and credential loss on the same database', async () => {
+  const fixture = await createTestAppConfig({
+    connections: ['main'],
+    config: {
+      auth: { secret: randomUUID() },
+      identity: { oidc: { admission: 'domain' } },
+    },
+  });
+  cleanup(() => fixture.dispose());
+  // 同一秒内重启的实例各自从零计数，分开 workerId 避免会话主键冲突。
+  let worker = 0;
+  const start = async (env: Record<string, string>) => {
+    const server = await createStandaloneServer({
+      env: {
+        APP_CONFIG_FILE: fixture.path,
+        APP_STORAGE_DIR: fixture.directory,
+        SNOWFLAKE_WORKER_ID: String(worker++),
+        APP_BASE_PATH: '/main',
+        DB_MIGRATIONS_AUTO_RUN: 'true',
+        DB_SEEDS_AUTO_RUN: 'true',
+        AUTH_TOY666_ISSUER: issuer,
+        ...env,
+      },
+    });
+    const request: RequestApp = async (path, options) =>
+      server.fetch(new Request(origin + '/main/api' + path, options));
+    const { username, password } = DEFAULT_ADMIN_CREDENTIALS;
+    const login = await request(
+      '/auth/sign-in/username',
+      post({ username, password }),
+    );
+    if (!login.ok) await server.close();
+    expect(login.status).toBe(200);
+    const headers = { cookie: cookie(login) };
+    return { server, request, headers };
+  };
+  const email = 'zia@toy666.me';
+  const password = randomUUID();
+  const local = { username: 'local', password: randomUUID() };
+  const active = await start(credentials);
+  try {
+    const info = await active.request('/identity/info', {
+      headers: active.headers,
+    });
+    const { data } = await info.json();
+    expect(data.redirectUri).toBe(origin + '/main/api/auth/callback/toy666');
+    const offline = identityInfo(active.server.application.config);
+    expect(callbackDescription(offline.redirectUri)).toContain(
+      'APP_PUBLIC_ORIGIN',
+    );
+    expect(offline.redirectUri).toBe('/main/api/auth/callback/toy666');
+    const provider = await mockProvider(active.request, data.redirectUri);
+    cleanup(provider.close);
+    const { session } = await provider.login({
+      sub: 'bound',
+      email,
+      email_verified: true,
+    });
+    const reset = post({ password });
+    const response = await active.request(
+      '/users/' + session.user.id + '/resetPassword',
+      {
+        ...reset,
+        headers: { ...reset.headers, ...active.headers },
+      },
+    );
+    expect(response.status).toBe(204);
+    const create = post({
+      ...local,
+      name: 'Local',
+      email: 'local@example.test',
+    });
+    expect(
+      (
+        await active.request('/users', {
+          ...create,
+          headers: { ...create.headers, ...active.headers },
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await active.request('/auth/sign-in/username', post(local))).status,
+    ).toBe(403);
+  } finally {
+    await active.server.close();
+  }
+  for (const env of [
+    { ...credentials, AUTH_TOY666_ENABLED: 'false' },
+    { AUTH_TOY666_CLIENT_ID: clientId },
+  ]) {
+    const { server, request, headers } = await start(env);
+    try {
+      expect(
+        await (await request('/authentication/signIn')).text(),
+      ).not.toContain('toy666');
+      const attempt = await request(
+        '/auth/sign-in/email',
+        post({ email, password }),
+      );
+      expect(attempt.status).toBe(403);
+      expect(await attempt.json()).toMatchObject({
+        code: 'INVALID_EMAIL_OR_PASSWORD',
+      });
+      expect(cookie(attempt)).not.toContain('session_token');
+      const ordinary = await request('/auth/sign-in/username', post(local));
+      expect(ordinary.status).toBe(200);
+      expect(
+        await (
+          await request('/auth/get-session', {
+            headers: { cookie: cookie(ordinary) },
+          })
+        ).json(),
+      ).toMatchObject({ user: { mustChangePassword: true } });
+      expect((await request('/users', { headers })).status).toBe(200);
+    } finally {
+      await server.close();
+    }
+  }
+});
+
 it.each([
   {
     name: 'requested without credentials',
+    requested: true,
     env: {},
     enabled: false,
     missing: 2,
@@ -717,6 +875,14 @@ it.each([
   },
   { name: 'automatic', env: credentials, enabled: true, missing: 0 },
   {
+    name: 'appcenter with OIDC',
+    requested: true,
+    appCenter: true,
+    env: credentials,
+    enabled: true,
+    missing: 0,
+  },
+  {
     name: 'forced off',
     env: { ...credentials, AUTH_TOY666_ENABLED: 'false' },
     enabled: false,
@@ -724,13 +890,14 @@ it.each([
   },
   {
     name: 'appcenter without OIDC',
+    appCenter: true,
     env: { APPCENTER_ENABLED: 'true' },
     enabled: false,
     missing: 2,
   },
 ])(
   'keeps health, provider and protected settings consistent for $name',
-  async ({ env, enabled, missing, name }) => {
+  async ({ env, enabled, missing, requested = false, appCenter = false }) => {
     const runtime = await createTestApp({
       createServer: createStandaloneServer,
       connections: ['main'],
@@ -738,8 +905,9 @@ it.each([
         env: { APP_PUBLIC_ORIGIN: origin, APP_BASE_PATH: '/lite-test', ...env },
       },
       config: {
+        appcenter: { enabled: appCenter },
         identity: {
-          oidc: { enabled: name === 'requested without credentials' },
+          oidc: { enabled: requested },
         },
         auth: { secret: randomUUID() },
       },
@@ -761,7 +929,7 @@ it.each([
       redirectUri: origin + '/lite-test/api/auth/callback/toy666',
       issuer: 'https://mail.toy666.me',
       systemAdmins: 'zia@toy666.me',
-      appCenterWarning: name === 'appcenter without OIDC',
+      appCenterWarning: appCenter && !enabled,
     });
     expect(data.missing).toHaveLength(missing);
     expect(JSON.stringify(data)).not.toContain(secret);

@@ -121,6 +121,7 @@
     "AGENTS.md",
     "docs/development",
     ".nb-studio/memory",
+    ".nb-studio/project.json",
     ".agents/rules",
     "patches",
     "CLAUDE.md",

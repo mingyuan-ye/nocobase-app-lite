@@ -95,7 +95,7 @@ export const identityInvitations = defineApiRoutes<Application>(async (app) => {
       },
     }),
     (c) =>
-      c.json({ data: identityInfo(app.config) }, 200, {
+      c.json({ data: identityInfo(app.config, c.req.url) }, 200, {
         'Cache-Control': 'no-store',
       }),
   );

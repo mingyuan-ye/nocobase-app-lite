@@ -1,4 +1,4 @@
-import { identityInfo } from './status.js';
+import { callbackDescription, identityInfo } from './status.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -188,6 +188,37 @@ export const guardVerification = createAuthMiddleware(async (ctx) => {
   }
 });
 
+function invalidPassword() {
+  return new APIError('FORBIDDEN', {
+    code: 'INVALID_EMAIL_OR_PASSWORD',
+    message: 'Invalid email or password',
+  });
+}
+
+// 停用提供方不删除历史绑定。只检查密码登录，保留普通账号和设备授权的原有流程。
+const passwordHooks = {
+  session: {
+    create: {
+      async before(this: void, { userId }, context) {
+        if (
+          context?.path !== '/sign-in/email' &&
+          context?.path !== '/sign-in/username'
+        )
+          return;
+        const bound = await context.context.adapter.findOne({
+          model: 'account',
+          where: [
+            { field: 'userId', value: userId },
+            { field: 'providerId', value: providerId },
+          ],
+          select: ['id'],
+        });
+        if (bound) throw invalidPassword();
+      },
+    },
+  },
+} satisfies AuthConfig['databaseHooks'];
+
 export const loginHooks = {
   session: {
     create: {
@@ -224,10 +255,7 @@ export const loginHooks = {
             .where('providerId', '=', providerId)
             .executeTakeFirst())
         )
-          throw new APIError('FORBIDDEN', {
-            code: 'INVALID_EMAIL_OR_PASSWORD',
-            message: 'Invalid email or password',
-          });
+          throw invalidPassword();
       },
     },
   },
@@ -239,6 +267,9 @@ export function configureIdentity(config: AppConfig) {
   config.overrideRuntimeValues({
     'identity.oidc.active': info.enabled,
     'identity.oidc.warning': !!info.missing.length || info.appCenterWarning,
+    'auth.databaseHooks.session.create.before': info.enabled
+      ? loginHooks.session.create.before
+      : passwordHooks.session.create.before,
   });
   if (!info.enabled) return false;
   const result = identitySchema.safeParse(config.get('identity'));
@@ -259,8 +290,6 @@ export function configureIdentity(config: AppConfig) {
     ...(oidc.passwordLogin === 'off'
       ? { 'auth.authenticators.username.enabled': false }
       : {}),
-    'auth.databaseHooks.session.create.before':
-      loginHooks.session.create.before,
     'auth.hooks.before': guardVerification,
     'auth.user.additionalFields.verificationRevokedAt': {
       type: 'date',
@@ -553,7 +582,8 @@ export default class CloudMailProvider extends ServiceProvider<Application> {
     if (!container.has(authenticatorTypesToken)) return;
     const info = identityInfo(config);
     const logger = container.resolve(loggingToken).getLogger('identity');
-    logger.info('公司邮箱登录回调地址 ' + info.redirectUri);
+    const callback = callbackDescription(info.redirectUri);
+    logger.info('公司邮箱登录回调地址 ' + callback);
     if (info.missing.length || info.appCenterWarning)
       logger.warn(
         '公司邮箱登录未开启。' +
@@ -564,7 +594,7 @@ export default class CloudMailProvider extends ServiceProvider<Application> {
             ? '接入应用中心需要先开启公司邮箱登录。'
             : '') +
           '回调地址 ' +
-          info.redirectUri,
+          callback,
       );
     if (!info.enabled) return;
     if (config.get('identity.oidc.admission') === 'allowlist') {
@@ -599,7 +629,10 @@ export default class CloudMailProvider extends ServiceProvider<Application> {
             clientId,
             clientSecret,
             discoveryUrl,
-            ...(oidc.redirectUri ? { redirectURI: oidc.redirectUri } : {}),
+            // 无固定公开源址时由 Better Auth 使用本次请求的源址。
+            ...(info.redirectUri.startsWith('/')
+              ? {}
+              : { redirectURI: info.redirectUri }),
             scopes: ['openid', 'profile', 'email'],
             pkce: true,
             disableSignUp: true,

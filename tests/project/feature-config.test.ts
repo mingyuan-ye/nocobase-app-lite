@@ -8,6 +8,11 @@ import IdentitySetup from '../../cli/commands/lib/identity-setup.js';
 
 const project = '.nb-studio/project.json';
 const example = 'config.example.yml';
+it('ships the project defaults imported by the identity config in the source package', async () => {
+  const manifest = JSON.parse(await readFile('package.json', 'utf8'));
+  expect(manifest.files).toContain(project);
+});
+
 async function files(root: string) {
   return Promise.all(
     [project, example].map((file) => readFile(join(root, file), 'utf8')),
