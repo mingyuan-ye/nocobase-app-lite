@@ -264,12 +264,21 @@ export const loginHooks = {
 export function configureIdentity(config: AppConfig) {
   const info = identityInfo(config);
   if (!config.get('identity')) return false;
+  const appBefore =
+    config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session
+      ?.create?.before;
+  const checkSession = info.enabled
+    ? loginHooks.session.create.before
+    : passwordHooks.session.create.before;
   config.overrideRuntimeValues({
     'identity.oidc.active': info.enabled,
     'identity.oidc.warning': !!info.missing.length || info.appCenterWarning,
-    'auth.databaseHooks.session.create.before': info.enabled
-      ? loginHooks.session.create.before
-      : passwordHooks.session.create.before,
+    'auth.databaseHooks.session.create.before': async (
+      ...args: Parameters<typeof checkSession>
+    ) => {
+      await checkSession(...args);
+      return appBefore?.(...args);
+    },
   });
   if (!info.enabled) return false;
   const result = identitySchema.safeParse(config.get('identity'));

@@ -6,12 +6,14 @@ import {
 } from '@nocobase/app-testing/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { auditServiceToken } from '@nocobase/audit';
+import { databaseManagerToken } from '@nocobase/db';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
 import { it, expect, vi, describe, onTestFinished as cleanup } from 'vitest';
+import * as application from '../../server/app.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   callbackDescription,
@@ -733,7 +735,22 @@ describe('proxy path rewrite', () => {
   });
 });
 
-it('preserves password restrictions across provider shutdown and credential loss on the same database', async () => {
+it('preserves application session hooks and password restrictions across provider shutdown and credential loss on the same database', async () => {
+  const { createApp } = application;
+  const factory = vi
+    .spyOn(application, 'createApp')
+    .mockImplementation((runtime) => {
+      runtime.config.overrideRuntimeValues({
+        'auth.databaseHooks.session.create.before': async (session: {
+          userAgent?: string;
+        }) =>
+          session.userAgent === 'deny-session'
+            ? false
+            : { data: { userAgent: 'application-hook' } },
+      });
+      return createApp(runtime);
+    });
+  cleanup(() => factory.mockRestore());
   const fixture = await createTestAppConfig({
     connections: ['main'],
     config: {
@@ -760,14 +777,44 @@ it('preserves password restrictions across provider shutdown and credential loss
     const request: RequestApp = async (path, options) =>
       server.fetch(new Request(origin + '/main/api' + path, options));
     const { username, password } = DEFAULT_ADMIN_CREDENTIALS;
-    const login = await request(
-      '/auth/sign-in/username',
-      post({ username, password }),
-    );
-    if (!login.ok) await server.close();
-    expect(login.status).toBe(200);
-    const headers = { cookie: cookie(login) };
-    return { server, request, headers };
+    const { query } = server.application.container
+      .resolve(databaseManagerToken)
+      .connection();
+    const sessions = async () =>
+      new Set(await query.selectFrom('session').pluck('id'));
+    try {
+      const existing = await sessions();
+      const attempt = post({ username, password });
+      const denied = await request('/auth/sign-in/username', {
+        ...attempt,
+        headers: { ...attempt.headers, 'user-agent': 'deny-session' },
+      });
+      expect(denied.ok).toBe(false);
+      expect((await denied.json()).code).toBe('FAILED_TO_CREATE_SESSION');
+      expect(cookie(denied)).not.toContain('session_token');
+      expect(await sessions()).toEqual(existing);
+
+      const login = await request(
+        '/auth/sign-in/username',
+        post({ username, password }),
+      );
+      expect(login.status).toBe(200);
+      const headers = { cookie: cookie(login) };
+      const { session } = await (
+        await request('/auth/get-session', { headers })
+      ).json();
+      expect(session.userAgent).toBe('application-hook');
+      expect(
+        await query
+          .selectFrom('session')
+          .where('id', '=', session.id)
+          .pluck('userAgent'),
+      ).toEqual(['application-hook']);
+      return { server, request, headers };
+    } catch (error) {
+      await server.close();
+      throw error;
+    }
   };
   const email = 'zia@toy666.me';
   const password = randomUUID();
@@ -813,9 +860,12 @@ it('preserves password restrictions across provider shutdown and credential loss
         })
       ).status,
     ).toBe(201);
-    expect(
-      (await active.request('/auth/sign-in/username', post(local))).status,
-    ).toBe(403);
+    const denied = await active.request('/auth/sign-in/username', post(local));
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      code: 'INVALID_EMAIL_OR_PASSWORD',
+    });
+    expect(cookie(denied)).not.toContain('session_token');
   } finally {
     await active.server.close();
   }
