@@ -1,3 +1,4 @@
+import { USERS_ROUTE_ID } from '@nocobase/app-plugin-users/client';
 import defaultConfigs from './config/index.js';
 import { createAppClientConfig } from '@nocobase/app-client';
 import { defineAppRuntime } from '@nocobase/app-client/runtime';
@@ -25,7 +26,13 @@ const appRuntime = defineAppRuntime({
   userMenuItems,
   userMenuItemOverrides,
   // Plugin pages this application took over with `nocobase plugin eject`; the module is generated.
-  routeComponentOverrides,
+  routeComponentOverrides: [
+    ...routeComponentOverrides,
+    {
+      routeId: USERS_ROUTE_ID,
+      componentLoader: () => import('./pages/settings/identity/users.js'),
+    },
+  ],
 });
 
 export default appRuntime;

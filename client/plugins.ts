@@ -25,7 +25,10 @@ const auditLabels = defineClientPlugin({
 const clientPlugins: AppClientPlugins = defineClientPlugins([
   // client/pages/auth/login.tsx shows every authenticator in use, so nothing is declared here. Once the page renders
   // fixed entries instead, name them with `signInButtons` and `signInMethods` for System settings › Authentication.
-  authentication(),
+  authentication({
+    settingsComponentLoader: () =>
+      import('./pages/settings/identity/authentication.js'),
+  }),
   // The Roles and permissions pages list this application's pages and business objects.
   authorization({
     pageCatalog: permissionPageCatalog,

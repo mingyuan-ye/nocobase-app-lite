@@ -1,3 +1,4 @@
+import { IdentityWarning } from './components/identity-warning.js';
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
 import {
   Fragment,
@@ -492,6 +493,7 @@ function AppLayoutShell({
                     />
                   </LayoutHeader>
                   <AppUpdateBanner />
+                  <IdentityWarning />
                   {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
                 height, so the notice never covers the navigation, the page or its sticky action bars. */}
                   <NetworkStatusBar />
