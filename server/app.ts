@@ -2,6 +2,7 @@ import {
   configureIdentity,
   loginMiddleware,
 } from './modules/identity-oidc/index.js';
+import type { MiddlewareHandler } from 'hono';
 import { createSessionMiddleware } from '@nocobase/session';
 import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { AuditProvider } from '@nocobase/audit/runtime';
@@ -63,11 +64,11 @@ export function createApp(runtime: AppRuntimeContext): Application {
         const session = createSessionMiddleware(
           application.container.resolve(sessionManagerToken),
         );
-        router.use('*', (context, next) =>
+        const browserSession: MiddlewareHandler = (context, next) =>
           new URL(context.req.url).pathname.startsWith('/api/appcenter/')
             ? next()
-            : session(context, next),
-        );
+            : session(context, next);
+        router.use('*', browserSession);
       },
     }),
   );

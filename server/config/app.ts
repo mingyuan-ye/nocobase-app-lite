@@ -37,6 +37,7 @@ const app: AppConfigFactory<AppIdentityConfig & typeof build> = defineAppConfig(
       const publicBasePath = normalizeBasePath(routing.publicBasePath);
       return {
         ...build,
+        env: runtime.env.NODE_ENV,
         name:
           routing.name || resolveAppNameFromBasePath(publicBasePath, 'main'),
         publicBasePath,

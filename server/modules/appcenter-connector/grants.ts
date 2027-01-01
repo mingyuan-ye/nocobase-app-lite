@@ -121,6 +121,7 @@ export async function changeAccess(
     const valid = new Set((await roles.list()).map((role) => role.key));
     if (
       (expiresAt && expiresAt <= new Date()) ||
+      sensitive('member') ||
       !desired.every((key) => assignable(key) && valid.has(key)) ||
       before?.roles.some(sensitive) ||
       pending?.roles.some(sensitive)

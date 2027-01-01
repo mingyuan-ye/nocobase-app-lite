@@ -426,6 +426,37 @@ Two settings decide where the application is reachable:
 
 An environment variable a section declares takes precedence over the file, and the file over the code defaults. `pnpm nocobase config env` lists the variables and whether each is set; `pnpm nocobase config variables` describes each one — what it sets, whether it is a secret, whether a deployment must supply it — and `pnpm build` writes that description to `dist/variables.json`. `DB_*` set the main database connection, `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` the first administrator, and `APP_SAMPLE_DATA=true` loads sample data that has yet to run, including samples previously skipped. `${NAME}` in `config.yml` is not expanded.
 
+## 应用中心连接器
+
+默认关闭。在应用中心为每个应用单独生成至少 32 字节的密钥，通过密钥管理注入 `APPCENTER_CONNECTOR_SECRET`。先开启公司邮箱 OIDC 登录，再设置 `APPCENTER_ENABLED=true` 并重启。可用 `APPCENTER_ALLOWED_IPS` 限制 IP 或 CIDR，用 `APPCENTER_ASSIGNABLE_ROLES` 限制角色键，均为逗号分隔，留空不限制。只信任宿主提供的客户端地址或直连套接字，代理需在可信边界解析地址。不要把密钥交给浏览器。用「系统设置 → 身份认证」或 `pnpm nocobase identity info` 核对状态、版本和最近调用。
+
+以下 Bash 示例要求已注入密钥和应用公开地址 `APP_URL`（含挂载路径）。OpenSSL 生成 nonce 和空请求体的 SHA-256 摘要，Node.js 通过 OpenSSL 计算 HMAC，密钥只从环境读取。每次重试都要重新签名。
+
+<!-- appcenter-meta -->
+
+```bash
+set -eu
+path='/api/appcenter/meta'
+timestamp=$(date +%s)
+nonce=$(openssl rand -hex 16)
+digest=$(printf '' | openssl dgst -sha256 -binary | od -An -tx1 | tr -d ' \n')
+signature=$(printf 'GET\n%s\n%s\n%s\n%s' "$path" "$timestamp" "$nonce" "$digest" |
+  node -e 'const h = require("node:crypto").createHmac("sha256", process.env.APPCENTER_CONNECTOR_SECRET)
+    process.stdout.write(h.update(require("node:fs").readFileSync(0)).digest("hex"))')
+curl -fsS "${APP_URL%/}$path" \
+  -H "X-AppCenter-Timestamp: $timestamp" \
+  -H "X-AppCenter-Nonce: $nonce" \
+  -H "X-AppCenter-Signature: $signature"
+```
+
+[签名客户端](tests/helpers/appcenter-client.ts) 支持带查询串和 JSON 请求体的调用。签名路径从 `/api/appcenter` 开始，保留参数顺序和编码。时间误差最多 300 秒，16～64 字符的 nonce 在 600 秒内只能使用一次。各实例共用应用数据库，并建议配置共享缓存。成功响应在 `data` 内。
+
+- `GET /meta` 返回部署和登录信息。未知字段返回 null。近七日活跃用户按现存会话的更新时间去重，最近登录取现存会话中最新的创建时间。
+- `GET /roles` 返回角色和本应用的编辑地址。`GET /users?email=&page=1&pageSize=50` 返回 `users` 和 `invitations` 两个独立分页的列表。邮箱精确匹配，单页上限 200。
+- `PUT /grants/:email` 接受 `roles` 和可选的 ISO 时间 `expiresAt`。未注册用户首次准入时消费授权，过期时间只约束待消费的授权。已绑定用户整体替换角色并保留 member，禁用状态不变。root 和管理员角色受保护，冲突的本地密码账号返回 `conflict: "unbound-local-account"`。
+- `DELETE /grants/:email` 撤销待用授权或禁用已绑定账号并作废会话。最后一名 root 仅注销，响应含 `lastRootProtected: true`。`POST /users/:email/enable` 恢复账号，`POST /users/:email/revoke-sessions` 仅注销。domain 模式仍允许未注册的本域员工按默认规则登录。
+- `GET /audit?since=&limit=100` 按时间倒序列出权限变更和拒绝记录。可省略起始时间，传入时使用 ISO 时间，最多返回 500 条。直接在应用内分配角色、启用或禁用用户时，操作人是本地用户 ID。
+
 ## Testing
 
 For a visual check, run `pnpm exec playwright install chromium` once, then `pnpm nocobase screenshot / --widths 1440,390 --locales en-US,zh-CN`. The command starts and discards an isolated development instance and writes images under `output/screenshots/`. See [development screenshots](.agents/skills/nocobase-app-development/references/screenshots.md) for warm reuse and interaction hooks.

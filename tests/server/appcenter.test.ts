@@ -1,3 +1,7 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createTestApp } from '@nocobase/app-testing/server';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -143,6 +147,9 @@ test('05 reports the actual version, dialect, roles and public features only', a
   connection,
 }) => {
   const { read } = api(testApp);
+  expect(connection.dialect).toBe(
+    process.env.NOCOBASE_TEST_DB_DIALECT ?? 'sqlite',
+  );
   const meta = await read('/meta');
   const version = await (await testApp.request('/appVersion')).json();
   expect(meta).toMatchObject({
@@ -181,6 +188,16 @@ test('06 consumes one normalized invitation on verified first login', async ({
   testApp,
   onTestFinished,
 }) => {
+  const { read: beforeLogin } = api(testApp);
+  const expiresAt = new Date(Date.now() + 3600000).toISOString();
+  for (let i = 0; i < 2; i++)
+    await beforeLogin('/grants/' + email.toUpperCase(), 'PUT', {
+      roles: [],
+      expiresAt,
+    });
+  expect((await beforeLogin('/users?email=' + email)).invitations).toHaveLength(
+    1,
+  );
   const { read } = await login(testApp, onTestFinished);
   const data = await read(
     '/users?email=' + encodeURIComponent(email) + '&page=1&pageSize=1',
@@ -191,7 +208,12 @@ test('06 consumes one normalized invitation on verified first login', async ({
     disabled: false,
     roles: ['member', 'staff'],
   });
-  expect(data.invitations[0].consumedAt).toBeTruthy();
+  expect(data.invitations[0]).toMatchObject({
+    email,
+    roles: ['staff'],
+    expiresAt: null,
+    consumedAt: expect.any(String),
+  });
 });
 test('07 replaces bound roles, preserves member and never implicitly enables', async ({
   testApp,
@@ -386,4 +408,135 @@ test('reverses and reapplies the connector schema', async ({ database }) => {
   expect(await context.builder.getCollection('appCenterAudit')).toBeFalsy();
   await migration.up(context as Parameters<typeof migration.up>[0]);
   expect(await context.builder.getCollection('appCenterNonces')).toBeDefined();
+});
+
+test('14 runs the reference client and README curl through the mounted app', async ({
+  testApp,
+  onTestFinished,
+}) => {
+  const server = createServer(async (req, res) => {
+    const response = await testApp.fetch(
+      new Request(origin + req.url, {
+        headers: req.headers as Record<string, string>,
+      }),
+    );
+    res.writeHead(response.status);
+    res.end(await response.text());
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    server.close();
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Expected TCP listener');
+  const base = 'http://127.0.0.1:' + address.port + '/main';
+  const response = await fetch(appCenterRequest(base, key, '/meta'));
+  expect(response.status).toBe(200);
+  const markdown = await readFile('README.MD', 'utf8');
+  const script = markdown
+    .split('<!-- appcenter-meta -->')[1]
+    .split('```bash')[1]
+    .split('```')[0];
+  const { stdout } = await promisify(execFile)('bash', ['-c', script], {
+    env: {
+      PATH: process.env.PATH,
+      APP_URL: base,
+      APPCENTER_CONNECTOR_SECRET: key,
+    },
+  });
+  expect(JSON.parse(stdout)).toEqual(await response.json());
+});
+
+test('keeps the last root active while invalidating all its sessions', async ({
+  app,
+  testApp,
+  onTestFinished,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const { session, headers, read } = await login(testApp, onTestFinished);
+  const roles = app.container.resolve(authorizationToken).permissionSets;
+  await roles.assign({
+    permissionSet: 'root',
+    subject: { type: 'user', id: session.user.id },
+  });
+  await roles.replaceSubjectAssignments({
+    subject: { type: 'user', id: admin.user.id },
+    managedPermissionSets: ['root'],
+    permissionSets: [],
+  });
+  expect(await read(grant, 'DELETE')).toMatchObject({
+    disabled: false,
+    lastRootProtected: true,
+    sessionsRevoked: true,
+  });
+  expect((await testApp.request('/users', { headers })).status).toBe(401);
+});
+
+test('reports effective status and no secret to settings administrators', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  await api(testApp).read('/meta');
+  const { data } = await (await admin.fetch('/identity/info')).json();
+  expect(data.connector).toEqual({
+    enabled: true,
+    connectorVersion: 1,
+    lastCalledAt: expect.any(String),
+    lastStatus: 200,
+    secretWarning: false,
+  });
+  expect(JSON.stringify(data)).not.toContain(key);
+});
+
+test('audits direct assignment and revocation from role settings', async ({
+  testApp,
+  onTestFinished,
+}) => {
+  const { session, read, invite } = await login(testApp, onTestFinished);
+  await invite([]);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const url = '/authorization/permissionSets/staff/assignments';
+  const response = await admin.fetch(
+    url,
+    post({ subject: { type: 'user', id: session.user.id } }),
+  );
+  expect(response.status).toBe(201);
+  const { data } = await response.json();
+  const removed = await admin.fetch(url + '/' + data.id, {
+    method: 'DELETE',
+    headers: { origin },
+  });
+  expect(removed.status).toBe(204);
+  const events = await read('/audit?limit=2');
+  expect(events[0]).toMatchObject({
+    actor: admin.user.id,
+    before: { roles: ['member', 'staff'] },
+    after: { roles: ['member'] },
+  });
+  expect(events[1]).toMatchObject({
+    actor: admin.user.id,
+    before: { roles: ['member'] },
+    after: { roles: ['member', 'staff'] },
+  });
+});
+
+test('rolls back connector and local changes if the audit cannot commit', async ({
+  testApp,
+  onTestFinished,
+  database,
+}) => {
+  const { session, request } = await login(testApp, onTestFinished);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  await database.builder().dropCollection('appCenterAudit');
+  expect((await request(grant, 'PUT', { roles: [] })).status).toBe(500);
+  expect(
+    (await admin.fetch('/users/' + session.user.id + '/disable', post({})))
+      .status,
+  ).toBe(500);
+  const { data } = await (
+    await admin.fetch('/users/' + session.user.id)
+  ).json();
+  expect(data.roleScopes.app.sort()).toEqual(['member', 'staff']);
+  expect(data.disabledAt).toBeNull();
 });

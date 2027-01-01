@@ -48,7 +48,7 @@ export async function meta(
     env: app.config.get<string>('app.env') ?? null,
     baseUrl: baseUrl(app, url),
     framework: {
-      nocobase: manifest.nocobase.defaultTemplateVersion,
+      nocobase: manifest.nocobase?.defaultTemplateVersion ?? null,
       template: '1.19.0',
     },
     connectorVersion,

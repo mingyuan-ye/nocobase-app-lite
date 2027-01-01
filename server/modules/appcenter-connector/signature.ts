@@ -87,6 +87,7 @@ export async function verify(app: Application, c: Context, secret: string) {
   const expected = createHmac('sha256', secret).update(message).digest();
   if (
     !timingSafeEqual(expected, Buffer.from(signature, 'hex')) ||
+    Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300 ||
     !(await claim(app, nonce))
   )
     return 401;
