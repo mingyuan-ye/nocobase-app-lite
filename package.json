@@ -37,7 +37,6 @@
     "@nocobase/db-oracle": "3.0.0-beta.3",
     "@nocobase/dev-config": "3.0.0-beta.2",
     "@nocobase/drive": "3.0.0-beta.1",
-    "@nocobase/session": "3.0.0-beta.3",
     "@playwright/test": "^1.62.1",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/postcss": "^4.1.4",
@@ -146,6 +145,7 @@
     ]
   },
   "dependencies": {
+    "@nocobase/session": "3.0.0-beta.3",
     "@nocobase/concurrency": "3.0.0-beta.1",
     "@nocobase/app-plugin-concurrency": "3.0.0-beta.3",
     "@nocobase/app-plugin-message-broker": "3.0.0-beta.3",

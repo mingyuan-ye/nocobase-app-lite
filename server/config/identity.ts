@@ -82,8 +82,30 @@ export const appcenter = defineAppConfig({
   env: {
     APPCENTER_ENABLED: envBoolean('enabled', {
       required: false,
-      description: '预留应用中心开关，需先开启公司邮箱登录。',
+      description: '填 true 启用应用中心连接器，需先开启公司邮箱登录。',
+    }),
+    APPCENTER_CONNECTOR_SECRET: envString('connectorSecret', {
+      required: false,
+      secret: true,
+      description:
+        '应用中心为本应用生成的连接器密钥，至少 32 字节。仅通过密钥管理注入。',
+    }),
+    APPCENTER_ALLOWED_IPS: envStrings('allowedIps', ',', {
+      required: false,
+      description: '允许调用的来源 IP 或 CIDR，逗号分隔。留空不限制。',
+    }),
+    APPCENTER_ASSIGNABLE_ROLES: envStrings('assignableRoles', ',', {
+      required: false,
+      description:
+        '允许分配的角色键，逗号分隔。留空允许全部普通角色，始终排除 root 和管理员角色。',
     }),
   },
-  defaults: { enabled: project.features.appCenter, accessMode: 'granted' },
+  secret: ['connectorSecret'],
+  defaults: {
+    enabled: project.features.appCenter,
+    accessMode: 'granted',
+    connectorSecret: '',
+    allowedIps: [] as string[],
+    assignableRoles: [] as string[],
+  },
 });

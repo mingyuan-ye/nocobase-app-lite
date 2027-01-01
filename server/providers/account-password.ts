@@ -34,7 +34,11 @@ export const accountPasswordMiddleware = defineHttpMiddleware<Application>({
     router.use('*', async (context: Context, next) => {
       // The application mount strips its public base path before dispatching.
       const endpoint = `${context.req.method} ${new URL(context.req.url).pathname}`;
-      if (allowed.has(endpoint)) return next();
+      if (
+        new URL(context.req.url).pathname.startsWith('/api/appcenter/') ||
+        allowed.has(endpoint)
+      )
+        return next();
       if (endpoint === sessionEndpoint) {
         await next();
         if (!context.res.ok) return;

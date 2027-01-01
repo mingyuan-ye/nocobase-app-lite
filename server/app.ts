@@ -2,6 +2,8 @@ import {
   configureIdentity,
   loginMiddleware,
 } from './modules/identity-oidc/index.js';
+import { createSessionMiddleware } from '@nocobase/session';
+import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { AuditProvider } from '@nocobase/audit/runtime';
 import type { Application } from '@nocobase/app-server/application';
 import { DatabaseProvider } from '@nocobase/app-server/database';
@@ -20,7 +22,7 @@ import { JobExecutorServiceProvider } from '@nocobase/app-server/jobs';
 import { MessageBrokerServiceProvider } from '@nocobase/app-server/message-broker';
 import {
   SessionProvider,
-  sessionHttpMiddleware,
+  sessionManagerToken,
 } from '@nocobase/app-server/session';
 import { healthCheckApiRoutes } from '@nocobase/app-server/router';
 import {
@@ -53,7 +55,22 @@ export function createApp(runtime: AppRuntimeContext): Application {
   // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
   app.addServiceProvider(RuntimeModulesProvider);
   app.addHttpMiddleware(requestLoggingMiddleware);
-  app.addHttpMiddleware(sessionHttpMiddleware);
+  // 签名接口不加载或续期浏览器会话，包括未启用时的 404。
+  app.addHttpMiddleware(
+    defineHttpMiddleware<Application>({
+      name: 'app/browser-session',
+      register(router, application) {
+        const session = createSessionMiddleware(
+          application.container.resolve(sessionManagerToken),
+        );
+        router.use('*', (context, next) =>
+          new URL(context.req.url).pathname.startsWith('/api/appcenter/')
+            ? next()
+            : session(context, next),
+        );
+      },
+    }),
+  );
   app.addHttpMiddleware(i18nHttpMiddleware);
   app.addApiMiddleware(accountPasswordMiddleware);
   app.addRoutes(healthCheckApiRoutes);
