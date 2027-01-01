@@ -24,7 +24,11 @@ export function stampedRelease(root: string, version: string): string {
 
 // Compiled applications have no checkout. Use the metadata packed with this
 // build, even when a different working tree surrounds a local dist directory.
-export function buildInfo(): { version: string; commit: string } {
+export function buildInfo(): {
+  version: string;
+  commit: string;
+  builtAt?: string;
+} {
   if (import.meta.filename.endsWith('.ts')) {
     return {
       version: '',
@@ -33,6 +37,10 @@ export function buildInfo(): { version: string; commit: string } {
   }
   const file = new URL('../../client/build-info.json', import.meta.url);
   return z
-    .object({ version: z.string(), commit: z.string() })
+    .object({
+      version: z.string(),
+      commit: z.string(),
+      builtAt: z.string().optional(),
+    })
     .parse(JSON.parse(readFileSync(file, 'utf8')));
 }

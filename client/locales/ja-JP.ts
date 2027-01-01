@@ -27,6 +27,13 @@ const jaJP: PartialLocaleResource<typeof enUS> = {
     copyError: 'URL を選択して手動でコピーしてください。',
     missing:
       '会社のメールでのログインは無効です。{{variables}} を設定し、以下の URL を Cloud Mail に登録してください。',
+    connector: 'アプリセンター',
+    connectorVersion: 'コネクターのバージョン',
+    lastCall: '最終呼び出し',
+    noCalls: '呼び出しなし',
+    callResult: '結果',
+    secretWarning: '32 バイト以上のコネクターシークレットを設定してください。',
+    httpStatus: 'HTTP {{status}}',
     appCenter: 'アプリセンターの利用には会社のメールでのログインが必要です。',
     users: 'ユーザー',
     invitations: 'メール招待',

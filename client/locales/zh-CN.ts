@@ -22,6 +22,13 @@ const zhCN: AppResource = {
     copyError: '请选中回调地址手动复制',
     missing:
       '公司邮箱登录未开启。请补充 {{variables}}，并在 Cloud Mail 登记以下回调地址。',
+    connector: '应用中心',
+    connectorVersion: '连接器版本',
+    lastCall: '最近调用',
+    noCalls: '暂无调用',
+    callResult: '调用结果',
+    secretWarning: '请配置至少 32 字节的连接器密钥。',
+    httpStatus: 'HTTP {{status}}',
     appCenter: '接入应用中心需要先开启公司邮箱登录。',
     users: '用户',
     invitations: '邮箱授权',

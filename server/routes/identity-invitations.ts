@@ -1,3 +1,4 @@
+import { connectorStatus } from '../modules/appcenter-connector/status.js';
 import { identityInfo } from '../modules/identity-oidc/status.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -89,15 +90,31 @@ export const identityInvitations = defineApiRoutes<Application>(async (app) => {
             systemAdmins: z.string(),
             missing: z.array(z.string()),
             appCenterWarning: z.boolean(),
+            connector: z.object({
+              enabled: z.boolean(),
+              connectorVersion: z.number(),
+              secretWarning: z.boolean(),
+              lastCalledAt: z.string().nullable(),
+              lastStatus: z.number().nullable(),
+            }),
           }),
         ),
         ...apiErrorResponses,
       },
     }),
-    (c) =>
-      c.json({ data: identityInfo(app.config, c.req.url) }, 200, {
-        'Cache-Control': 'no-store',
-      }),
+    async (c) =>
+      c.json(
+        {
+          data: {
+            ...identityInfo(app.config, c.req.url),
+            connector: await connectorStatus(app),
+          },
+        },
+        200,
+        {
+          'Cache-Control': 'no-store',
+        },
+      ),
   );
   if (
     !settings ||

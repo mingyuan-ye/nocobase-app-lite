@@ -1,3 +1,4 @@
+import { lockMailbox } from './mailbox.js';
 import { callbackDescription, identityInfo } from './status.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
@@ -345,6 +346,7 @@ async function admit(
   // Better Auth can mint a session. Never look up an existing user by email to link.
   const id = await db.transaction(async (tx) => {
     const { query } = tx;
+    if (eligible) await lockMailbox(tx, address);
     const account = await query
       .selectFrom('account')
       .select(['id', 'userId', 'pendingEmail', 'oidcAdminRoles'])
@@ -393,14 +395,18 @@ async function admit(
     // 只有真正首次准入时才消费。占位账号即便被管理员启用也必须通过准入。
     async function firstRoles() {
       if (!eligible) return [];
-      if (oidc.admission === 'domain') return oidc.defaultRoles;
+      const fallback = oidc.admission === 'domain' ? oidc.defaultRoles : null;
       const invitation = await query
         .selectFrom('identityInvitations')
-        .select(['id', 'roles'])
+        .select(['id', 'roles', 'createdBy'])
         .where('email', '=', address)
         .where('consumedAt', 'is', null)
         .executeTakeFirst();
-      if (!invitation) return null;
+      if (
+        !invitation ||
+        (oidc.admission === 'domain' && invitation.createdBy !== 'appcenter')
+      )
+        return fallback;
       const claim = await query
         .updateTable('identityInvitations')
         .set({ consumedAt: now, consumedUserId: userId })
@@ -410,8 +416,11 @@ async function admit(
           eb.or([eb('expiresAt', 'is', null), eb('expiresAt', '>', now)]),
         )
         .execute();
-      if (claim.updatedCount !== 1) return null;
-      return parseRoles(invitation.roles);
+      if (claim.updatedCount !== 1) return fallback;
+      const assigned = parseRoles(invitation.roles);
+      return invitation.createdBy === 'appcenter'
+        ? [...new Set(['member', ...assigned])]
+        : assigned;
     }
     let initial: string[] | null = [];
     if (account) {

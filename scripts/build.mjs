@@ -38,6 +38,7 @@ if (
         process.env.CI === 'true'
           ? stampedRelease(process.cwd(), manifest.version)
           : '',
+      builtAt: new Date().toISOString(),
       commit: sourceCommit(process.cwd(), process.env.APP_COMMIT_SHA),
     });
   }
