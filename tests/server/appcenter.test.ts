@@ -1,11 +1,14 @@
 import type { Knex } from 'knex';
 import { lockUserForAdministration } from '@nocobase/app-plugin-authentication/server';
 import history from '../../database/main/migrations/202701010002_appcenter_history.js';
+import backfill from '../../database/main/migrations/202701010003_appcenter_backfill.js';
+import type { DatabaseConnection, MigrationContext } from '@nocobase/db';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createTestApp } from '@nocobase/app-testing/server';
+import * as application from '../../server/app.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, vi, afterEach } from 'vitest';
@@ -403,20 +406,24 @@ test('13 shares atomic nonce claims across independent instances', async ({
   );
   expect((await testApp.fetch(request)).status).toBe(401);
 });
-test('reverses and reapplies the connector schema', async ({ database }) => {
-  const context = { builder: database.builder() };
-  await history.down!(
-    context as Parameters<NonNullable<typeof history.down>>[0],
-  );
-  expect(await context.builder.getCollection('appCenterLogins')).toBeFalsy();
-  await migration.down!(
-    context as Parameters<NonNullable<typeof migration.down>>[0],
-  );
-  expect(await context.builder.getCollection('appCenterAudit')).toBeFalsy();
-  await migration.up(context as Parameters<typeof migration.up>[0]);
-  await history.up(context as Parameters<typeof history.up>[0]);
-  expect(await context.builder.getCollection('appCenterLogins')).toBeDefined();
-  expect(await context.builder.getCollection('appCenterNonces')).toBeDefined();
+function migrate(db: DatabaseConnection, run: typeof history.up) {
+  return db.transaction(async (connection) => {
+    const { builder, query } = connection;
+    await run({ builder, query, connection } as MigrationContext);
+  });
+}
+
+test('reverses and reapplies the connector schema', async ({ connection }) => {
+  const { builder } = connection;
+  await migrate(connection, history.down!);
+  expect(await builder.getCollection('appCenterLogins')).toBeFalsy();
+  await migrate(connection, migration.down!);
+  expect(await builder.getCollection('appCenterAudit')).toBeFalsy();
+  await migrate(connection, migration.up);
+  await migrate(connection, history.up);
+  await migrate(connection, backfill.up);
+  expect(await builder.getCollection('appCenterLogins')).toBeDefined();
+  expect(await builder.getCollection('appCenterNonces')).toBeDefined();
 });
 
 test('14 runs the reference client and README curl through the mounted app', async ({
@@ -698,6 +705,145 @@ test('retains login statistics across sign-out and revocation and expires activi
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(Date.now() + 8 * 86400000);
   expect(await metrics()).toEqual({ ...next, active: 0 });
+});
+
+test('backfills the latest valid session per person on upgrade', async ({
+  testApp,
+  connection,
+}) => {
+  const { read } = api(testApp);
+  await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const stats = async () => ({
+    active: (await read('/meta')).activeUsers7d,
+    last: (await read('/users?email=' + admin.user.email)).users[0].lastLoginAt,
+  });
+  const before = await stats();
+  expect(before.active).toBe(1);
+  await migrate(connection, history.down!);
+  const sessions = await connection.query
+    .selectFrom('session')
+    .where('expiresAt', '>', new Date())
+    .orderBy('createdAt', 'desc')
+    .pluck<string>('createdAt');
+  expect(sessions).toHaveLength(2);
+  expect(new Date(sessions[0]).toISOString()).toBe(before.last);
+  await migrate(connection, history.up);
+  await migrate(connection, backfill.up);
+  expect((await admin.fetch('/users')).status).toBe(200);
+  expect(await stats()).toEqual(before);
+
+  const latest = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const after = await stats();
+  expect(after.last).not.toBe(before.last);
+  expect((await latest.fetch('/auth/sign-out', post({}))).status).toBe(200);
+  await migrate(connection, backfill.up);
+  expect(await stats()).toEqual(after);
+});
+
+test('excludes expired sessions from the login backfill', async ({
+  testApp,
+  connection,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() - 9 * 86400000);
+  await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  vi.useRealTimers();
+  const expiry = await connection.query
+    .selectFrom('session')
+    .value('expiresAt');
+  expect(Date.parse(String(expiry))).toBeLessThan(Date.now());
+  await migrate(connection, history.down!);
+  await migrate(connection, history.up);
+  await migrate(connection, backfill.up);
+  expect(await connection.query.selectFrom('appCenterLogins').exists()).toBe(
+    false,
+  );
+});
+
+test('converts legacy audit timestamps to UTC and includes the event at its own since boundary', async ({
+  testApp,
+  connection,
+}) => {
+  await migrate(connection, history.down!);
+  const occurredAt = new Date('2026-06-01T02:03:04.567Z');
+  await connection.query
+    .insertInto('appCenterAudit')
+    .values({
+      actor: 'appcenter',
+      action: 'grant',
+      status: 200,
+      occurredAt,
+    })
+    .execute();
+  await migrate(connection, history.up);
+  await migrate(connection, backfill.up);
+  const { read } = api(testApp);
+  const [event] = await read('/audit');
+  expect(event.occurredAt).toBe(occurredAt.toISOString());
+  expect(
+    await read('/audit?since=' + encodeURIComponent(event.occurredAt)),
+  ).toEqual([event]);
+  expect(
+    await read(
+      '/audit?since=' + new Date(occurredAt.getTime() + 1).toISOString(),
+    ),
+  ).toEqual([]);
+});
+
+test('keeps the later login when the earlier request finishes last', async ({
+  onTestFinished,
+}) => {
+  const waiting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const times: Date[] = [];
+  const { createApp } = application;
+  const factory = vi
+    .spyOn(application, 'createApp')
+    .mockImplementation((runtime) => {
+      runtime.config.overrideRuntimeValues({
+        'auth.databaseHooks.session.create.after': async ({
+          createdAt,
+        }: {
+          createdAt: Date;
+        }) => {
+          times.push(createdAt);
+          if (times.length === 1) {
+            waiting.resolve();
+            await resume.promise;
+          }
+        },
+      });
+      return createApp(runtime);
+    });
+  onTestFinished(() => factory.mockRestore());
+  const app = await createTestApp({
+    createServer: createStandaloneServer,
+    server: {
+      env: {
+        ...env,
+        AUTH_TOY666_CLIENT_ID: 'test',
+        AUTH_TOY666_CLIENT_SECRET: randomUUID(),
+      },
+    },
+    config: { auth: { secret: randomUUID() } },
+  });
+  onTestFinished(() => app.close());
+  const { read } = api(app);
+  const last = async () =>
+    (await read('/users?email=' + DEFAULT_ADMIN_CREDENTIALS.email)).users[0]
+      .lastLoginAt;
+  const first = signIn(app, DEFAULT_ADMIN_CREDENTIALS);
+  try {
+    await waiting.promise;
+    await signIn(app, DEFAULT_ADMIN_CREDENTIALS);
+    expect(times[1].getTime()).toBeGreaterThan(times[0].getTime());
+    expect(await last()).toBe(times[1].toISOString());
+  } finally {
+    resume.resolve();
+    await first;
+  }
+  expect(await last()).toBe(times[1].toISOString());
 });
 
 test('bounds denial audits independently of nonce and endpoint and reopens the next minute', async ({

@@ -14,6 +14,7 @@ import { PermissionSetLastAssignmentError } from '@nocobase/authorization';
 import type { Application } from '@nocobase/app-server/application';
 import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import type { Knex } from 'knex';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { APP_NS } from '@nocobase/i18n';
@@ -288,16 +289,18 @@ export function configureIdentity(
       ...args: Parameters<NonNullable<NonNullable<typeof appHooks>['after']>>
     ) => {
       await appHooks?.after?.(...args);
-      // 只保留每人最近一次登录。不能从会被登出或撤权删除的会话反推登录历史。
+      // 登录钩子可能乱序完成。用同一条语句处理首次登录和冲突，时间只能往后推进。
       const { userId, createdAt: lastLoginAt } = args[0];
       const db =
         (await authTransactionConnection()) ??
         application().container.resolve(databaseManagerToken).connection();
-      await db.repository('appCenterLogins').upsertOne({
-        filter: { userId },
-        create: { userId, lastLoginAt },
-        update: { lastLoginAt },
-      });
+      const client = await db.client<Knex>();
+      await client.raw(
+        `insert into app_center_logins (user_id, last_login_at) values (?, ?)
+         on conflict (user_id) do update set last_login_at = excluded.last_login_at
+         where app_center_logins.last_login_at < excluded.last_login_at`,
+        [userId, lastLoginAt.toISOString()],
+      );
     },
   });
   if (!info.enabled) return false;
