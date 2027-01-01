@@ -35,9 +35,9 @@ export async function meta(
     .select((eb) => [eb.fn.countAll().as('total')])
     .executeTakeFirstOrThrow();
   const active = await people(db)
-    .innerJoin('session', 'session.userId', 'user.id')
-    .where('session.updatedAt', '>=', new Date(Date.now() - 7 * 86400000))
-    .select((eb) => [eb.fn.count('session.userId').distinct().as('total')])
+    .innerJoin('appCenterLogins as login', 'login.userId', 'user.id')
+    .where('login.lastLoginAt', '>=', new Date(Date.now() - 7 * 86400000))
+    .select((eb) => [eb.fn.countAll().as('total')])
     .executeTakeFirstOrThrow();
   return {
     appName: app.appName || null,
@@ -112,7 +112,9 @@ export async function listUsers(
   { email, page, pageSize }: z.infer<typeof usersQuery>,
 ) {
   const offset = (page - 1) * pageSize;
-  let users = people(db).select(['id', 'email', 'name', 'disabledAt']);
+  let users = people(db)
+    .leftJoin('appCenterLogins as login', 'login.userId', 'user.id')
+    .select(['user.id', 'email', 'name', 'disabledAt', 'login.lastLoginAt']);
   let grants = db.query
     .selectFrom('identityInvitations')
     .select(['email', 'roles', 'expiresAt', 'consumedAt']);
@@ -141,14 +143,6 @@ export async function listUsers(
         .where('pendingEmail', 'is', null)
         .pluck('userId')
     : [];
-  const sessions = ids.length
-    ? await db.query
-        .selectFrom('session')
-        .where('userId', 'in', ids)
-        .groupBy('userId')
-        .select((eb) => ['userId', eb.fn.max('createdAt').as('lastLoginAt')])
-        .execute()
-    : [];
   const assignments = ids.length
     ? await db.query
         .selectFrom('authorizationPermissionSetAssignments')
@@ -159,7 +153,7 @@ export async function listUsers(
         .execute()
     : [];
   return {
-    users: rows.map(({ id, email, name, disabledAt }) => ({
+    users: rows.map(({ id, email, name, disabledAt, lastLoginAt }) => ({
       id,
       email,
       name,
@@ -168,7 +162,9 @@ export async function listUsers(
       roles: assignments
         .filter((a) => a.subjectId === id)
         .map((a) => a.permissionSetKey),
-      lastLoginAt: sessions.find((s) => s.userId === id)?.lastLoginAt ?? null,
+      lastLoginAt: lastLoginAt
+        ? new Date(lastLoginAt as Date).toISOString()
+        : null,
     })),
     invitations: invitations.map((row) => ({
       ...row,
@@ -198,6 +194,7 @@ export async function listAudit(
     typeof value === 'string' ? JSON.parse(value) : value;
   return rows.map((row) => ({
     ...row,
+    occurredAt: new Date(row.occurredAt as Date).toISOString(),
     before: parse(row.before),
     after: parse(row.after),
   }));

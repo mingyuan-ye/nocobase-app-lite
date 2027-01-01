@@ -65,8 +65,13 @@ const usersEnableUser: AppApiRouteContribution<AppPluginApplication> =
           context,
           null,
           (users, tx) =>
-            auditUserChange(tx, actorOf(context), userId, 'enable', () =>
-              users.enable(userId, actorOf(context)),
+            auditUserChange(
+              container,
+              tx,
+              actorOf(context),
+              userId,
+              'enable',
+              () => users.enable(userId, actorOf(context)),
             ),
           { transaction: true },
         );

@@ -67,8 +67,13 @@ const usersDisableUser: AppApiRouteContribution<AppPluginApplication> =
           context,
           null,
           (users, tx) =>
-            auditUserChange(tx, actorOf(context), userId, 'disable', () =>
-              users.disable(userId, actorOf(context)),
+            auditUserChange(
+              container,
+              tx,
+              actorOf(context),
+              userId,
+              'disable',
+              () => users.disable(userId, actorOf(context)),
             ),
           { transaction: true },
         );

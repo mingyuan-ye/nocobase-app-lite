@@ -97,6 +97,7 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
             const target = assignment.subject;
             return target.type === 'user'
               ? auditUserChange(
+                  container,
                   tx,
                   context.var.authz.identity.principal.id,
                   target.id,

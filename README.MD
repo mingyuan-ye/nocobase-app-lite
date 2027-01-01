@@ -451,11 +451,11 @@ curl -fsS "${APP_URL%/}$path" \
 
 [签名客户端](tests/helpers/appcenter-client.ts) 支持带查询串和 JSON 请求体的调用。签名路径从 `/api/appcenter` 开始，保留参数顺序和编码。时间误差最多 300 秒，16～64 字符的 nonce 在 600 秒内只能使用一次。各实例共用应用数据库，并建议配置共享缓存。成功响应在 `data` 内。
 
-- `GET /meta` 返回部署和登录信息。未知字段返回 null。近七日活跃用户按现存会话的更新时间去重，最近登录取现存会话中最新的创建时间。
+- `GET /meta` 返回部署和登录信息。未知字段返回 null。每位用户保留最近一次登录时间，近七日登录过的用户计入活跃人数。登出或作废会话不清除登录时间。
 - `GET /roles` 返回角色和本应用的编辑地址。`GET /users?email=&page=1&pageSize=50` 返回 `users` 和 `invitations` 两个独立分页的列表。邮箱精确匹配，单页上限 200。
 - `PUT /grants/:email` 接受 `roles` 和可选的 ISO 时间 `expiresAt`。未注册用户首次准入时消费授权，过期时间只约束待消费的授权。已绑定用户整体替换角色并保留 member，禁用状态不变。root 和管理员角色受保护，冲突的本地密码账号返回 `conflict: "unbound-local-account"`。
-- `DELETE /grants/:email` 撤销待用授权或禁用已绑定账号并作废会话。最后一名 root 仅注销，响应含 `lastRootProtected: true`。`POST /users/:email/enable` 恢复账号，`POST /users/:email/revoke-sessions` 仅注销。domain 模式仍允许未注册的本域员工按默认规则登录。
-- `GET /audit?since=&limit=100` 按时间倒序列出权限变更和拒绝记录。可省略起始时间，传入时使用 ISO 时间，最多返回 500 条。直接在应用内分配角色、启用或禁用用户时，操作人是本地用户 ID。
+- `DELETE /grants/:email` 撤销待用授权或禁用已绑定账号并作废会话。持有 root 或 adminRoles 的账号，撤权和启用均返回 422。唯一例外是撤销最后一名有效 root 的授权，此时仅注销，响应含 `lastRootProtected: true`。`POST /users/:email/enable` 恢复账号，`POST /users/:email/revoke-sessions` 仅注销。domain 模式仍允许未注册的本域员工按默认规则登录。
+- `GET /audit?since=&limit=100` 按时间倒序列出权限变更和拒绝记录。`occurredAt` 使用 UTC，可原样传入 `since`（含该时刻），最多返回 500 条。创建用户时的初始角色、直接分配角色、启用或禁用都记录本地操作人 ID。每次拒绝均记 WARN。签名或来源校验失败时，同一缓存内每个状态码每分钟最多写入 5 条审计。
 
 ## Testing
 

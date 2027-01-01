@@ -1,5 +1,6 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { DatabaseConnection } from '@nocobase/db';
-import { lockUserForAdministration } from '@nocobase/app-plugin-authentication/server';
+import { lockAccess } from '../identity-oidc/access.js';
 
 export async function record(
   tx: DatabaseConnection,
@@ -44,13 +45,14 @@ export async function snapshot(tx: DatabaseConnection, id: string) {
 
 // 由原路由完成权限、收据和目标范围校验，在同一个事务里只记录权限状态。
 export async function auditUserChange<T>(
+  container: AppPluginApplication['container'],
   tx: DatabaseConnection,
   actor: string,
   id: string,
   action: string,
   execute: () => Promise<T>,
 ) {
-  await lockUserForAdministration(tx, id);
+  await lockAccess(container, tx, id);
   const before = await snapshot(tx, id);
   const result = await execute();
   const after = await snapshot(tx, id);

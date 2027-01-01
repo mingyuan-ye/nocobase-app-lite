@@ -1,12 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Application } from '@nocobase/app-server/application';
 import { ApiError } from '@nocobase/app-server/router';
-import {
-  lockUserForAdministration,
-  userAdministrationServiceToken,
-} from '@nocobase/app-plugin-authentication/server';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import { PermissionSetLastAssignmentError } from '@nocobase/authorization';
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 import {
@@ -16,6 +12,7 @@ import {
   type IdentitySettings,
 } from '../identity-oidc/settings.js';
 import { lockMailbox } from '../identity-oidc/mailbox.js';
+import { lockAccess } from '../identity-oidc/access.js';
 import { record, snapshot } from './audit.js';
 
 export const grantBody = z.strictObject({
@@ -80,6 +77,7 @@ export async function changeAccess(
     });
     return after;
   };
+  let lastAssignment: string | undefined;
   if (id) {
     const bound = await query
       .selectFrom('account')
@@ -94,10 +92,23 @@ export async function changeAccess(
       !bound
     )
       return log(null, { email, conflict: 'unbound-local-account' });
-    await lockUserForAdministration(tx, id);
+    lastAssignment = await lockAccess(app.container, tx, id);
   }
   const before = id ? await snapshot(tx, id) : null;
   if (id && (!before || normalizedEmail(before.email) !== email)) invalid();
+  const lastRootProtected =
+    action === 'revoke' &&
+    lastAssignment === 'root' &&
+    !!before &&
+    !before.disabled &&
+    before.roles.includes('root');
+  if (
+    before &&
+    action !== 'revokeSessions' &&
+    !lastRootProtected &&
+    (before.roles.some(sensitive) || (action === 'revoke' && lastAssignment))
+  )
+    invalid();
   const invitation = await query
     .selectFrom('identityInvitations')
     .select(['id', 'roles', 'expiresAt', 'consumedAt'])
@@ -123,7 +134,6 @@ export async function changeAccess(
       (expiresAt && expiresAt <= new Date()) ||
       sensitive('member') ||
       !desired.every((key) => assignable(key) && valid.has(key)) ||
-      before?.roles.some(sensitive) ||
       pending?.roles.some(sensitive)
     )
       invalid();
@@ -164,7 +174,7 @@ export async function changeAccess(
     });
     return log(before, (await snapshot(tx, id))!);
   }
-  if (action === 'revoke' && pending) {
+  if (action === 'revoke' && pending && !lastRootProtected) {
     if (pending.roles.some(sensitive)) invalid();
     await query
       .deleteFrom('identityInvitations')
@@ -194,18 +204,9 @@ export async function changeAccess(
     values: { verificationEpoch: { increment: 1 } },
   });
   await query.deleteFrom('deviceCode').where('userId', '=', id).execute();
-  let lastRootProtected = false;
-  if (action === 'revoke' && !before!.disabled) {
-    try {
-      await roles.assertSubjectRemovable({ type: 'user', id });
-    } catch (error) {
-      if (!(error instanceof PermissionSetLastAssignmentError)) throw error;
-      lastRootProtected = true;
-    }
-    if (!lastRootProtected) await users.disable(id, 'person');
-  }
-  if (action === 'revokeSessions' || lastRootProtected || before!.disabled)
-    await users.revokeSessions(id, 'person');
+  if (action === 'revoke' && !lastRootProtected && !before!.disabled)
+    await users.disable(id, 'person');
+  else await users.revokeSessions(id, 'person');
   return log(before, {
     ...(await snapshot(tx, id)),
     sessionsRevoked: true,

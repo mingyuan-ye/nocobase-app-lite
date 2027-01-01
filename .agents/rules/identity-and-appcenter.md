@@ -6,4 +6,4 @@
 
 连接器默认关闭。需 OIDC 生效、APPCENTER_ENABLED=true 和至少 32 字节的 APPCENTER_CONNECTOR_SECRET。禁止提交或展示密钥，预览保持关闭。系统设置 → 身份认证和 `pnpm nocobase identity info` 核对状态。签名见 [README](../../README.MD#应用中心连接器)，不用会话，不信任外来转发头，不关闭防重放。
 
-APPCENTER_ALLOWED_IPS 限制 IP/CIDR，APPCENTER_ASSIGNABLE_ROLES 限制角色。禁止通过连接器授撤 root 或 adminRoles。授权只改已绑定账号或待用邀请，保留 member，不自动启用。撤销时作废所有会话和设备授权，最后一名 root 不禁用。保留应用内角色编辑，升级 Users 和 Authorization 时核对 server/overrides/ 下的事务审计。运行 `pnpm test tests/server/appcenter.test.ts`。
+APPCENTER_ALLOWED_IPS 限制 IP/CIDR，APPCENTER_ASSIGNABLE_ROLES 限制角色。禁止通过连接器授撤 root 或 adminRoles。授权只改已绑定账号或待用邀请，保留 member，不自动启用。先锁受保护角色，再锁用户。撤权和启用遇到 root 或 adminRoles 返回 422，唯独撤销最后一名有效 root 时仅作废会话和设备授权。保留应用内角色编辑，升级 Users 和 Authorization 时核对 server/overrides/ 下的事务审计。运行 `pnpm test tests/server/appcenter.test.ts`。

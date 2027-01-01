@@ -4,6 +4,7 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
 import authorizationAssignPermissionSet from './@nocobase/app-plugin-authorization/routes/permission-sets/assign-permission-set.js';
 import authorizationRevokePermissionSetAssignment from './@nocobase/app-plugin-authorization/routes/permission-sets/revoke-permission-set-assignment.js';
+import usersCreateUser from './@nocobase/app-plugin-users/routes/users/create.js';
 import usersDisableUser from './@nocobase/app-plugin-users/routes/users/disable.js';
 import usersEnableUser from './@nocobase/app-plugin-users/routes/users/enable.js';
 import usersReplaceUserRoleScope from './@nocobase/app-plugin-users/routes/users/replace-role-scope.js';
@@ -12,6 +13,7 @@ import usersUpdateUser from './@nocobase/app-plugin-users/routes/users/update.js
 const apiRouteOverrides: readonly AppApiRouteContribution<Application>[] = [
   authorizationAssignPermissionSet,
   authorizationRevokePermissionSetAssignment,
+  usersCreateUser,
   usersDisableUser,
   usersEnableUser,
   usersReplaceUserRoleScope,

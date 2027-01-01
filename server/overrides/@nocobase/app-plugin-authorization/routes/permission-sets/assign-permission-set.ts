@@ -113,6 +113,7 @@ const authorizationAssignPermissionSet: AppApiRouteContribution<AppPluginApplica
                 const target = subject;
                 return target.type === 'user'
                   ? auditUserChange(
+                      container,
                       tx,
                       context.var.authz.identity.principal.id,
                       target.id,

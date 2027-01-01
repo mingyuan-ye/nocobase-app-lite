@@ -78,8 +78,13 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
           (users, tx) =>
             input.roleScopes?.app === undefined
               ? users.update(userId, input, actorOf(context))
-              : auditUserChange(tx, actorOf(context), userId, 'roles', () =>
-                  users.update(userId, input, actorOf(context)),
+              : auditUserChange(
+                  container,
+                  tx,
+                  actorOf(context),
+                  userId,
+                  'roles',
+                  () => users.update(userId, input, actorOf(context)),
                 ),
           { transaction: true },
         );

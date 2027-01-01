@@ -1,4 +1,5 @@
 import type { Application } from '@nocobase/app-server/application';
+import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   ApiError,
@@ -43,6 +44,9 @@ export const connectorRoutes = defineApiRoutes<Application>(async (app) => {
   const { enabled, secret } = connectorSettings(app);
   if (!enabled) return router;
   const db = app.container.resolve(databaseManagerToken).connection();
+  const denials = app.container
+    .resolve(cachingToken)
+    .getCounter({ namespace: 'appcenter.denials' });
   const signed: MiddlewareHandler = async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const status = await verify(app, c, secret);
@@ -51,7 +55,10 @@ export const connectorRoutes = defineApiRoutes<Application>(async (app) => {
         .resolve(loggingToken)
         .getLogger('appcenter')
         .warn({ status }, 'App Center request denied');
-      await record(db, { actor: 'appcenter', action: 'denied', status });
+      // 固定窗口按状态码计数。来源、路径和 nonce 均不能增加写入额度。
+      const minute = Math.floor(Date.now() / 60_000);
+      if ((await denials.increment(`${status}:${minute}`, 1, 60_000)) <= 5)
+        await record(db, { actor: 'appcenter', action: 'denied', status });
       throw new ApiError({
         status: status === 403 ? 'PERMISSION_DENIED' : 'UNAUTHENTICATED',
         domain: 'appcenter',

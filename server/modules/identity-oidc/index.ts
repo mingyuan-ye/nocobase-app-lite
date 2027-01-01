@@ -1,3 +1,4 @@
+import { lockAccess } from './access.js';
 import { lockMailbox } from './mailbox.js';
 import { callbackDescription, identityInfo } from './status.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -262,12 +263,15 @@ export const loginHooks = {
   },
 } satisfies AuthConfig['databaseHooks'];
 
-export function configureIdentity(config: AppConfig) {
+export function configureIdentity(
+  config: AppConfig,
+  application: () => Application,
+) {
   const info = identityInfo(config);
   if (!config.get('identity')) return false;
-  const appBefore =
+  const appHooks =
     config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session
-      ?.create?.before;
+      ?.create;
   const checkSession = info.enabled
     ? loginHooks.session.create.before
     : passwordHooks.session.create.before;
@@ -278,7 +282,22 @@ export function configureIdentity(config: AppConfig) {
       ...args: Parameters<typeof checkSession>
     ) => {
       await checkSession(...args);
-      return appBefore?.(...args);
+      return appHooks?.before?.(...args);
+    },
+    'auth.databaseHooks.session.create.after': async (
+      ...args: Parameters<NonNullable<NonNullable<typeof appHooks>['after']>>
+    ) => {
+      await appHooks?.after?.(...args);
+      // 只保留每人最近一次登录。不能从会被登出或撤权删除的会话反推登录历史。
+      const { userId, createdAt: lastLoginAt } = args[0];
+      const db =
+        (await authTransactionConnection()) ??
+        application().container.resolve(databaseManagerToken).connection();
+      await db.repository('appCenterLogins').upsertOne({
+        filter: { userId },
+        create: { userId, lastLoginAt },
+        update: { lastLoginAt },
+      });
     },
   });
   if (!info.enabled) return false;
@@ -438,6 +457,7 @@ async function admit(
           ? account.pendingEmail !== address || user.email !== placeholder
           : user.email !== address)
       ) {
+        const lastAssignment = await lockAccess(container, tx, userId);
         // 标记与版本号在同一条 UPDATE 中由数据库原子加一，并发失效不会丢失增量。
         // 重新验证只清除标记，不回退版本号，失效前批准的设备授权永久作废。
         await tx.repository('user').updateOne({
@@ -453,11 +473,7 @@ async function admit(
           .where('userId', '=', userId)
           .execute();
         if (!user.disabledAt) {
-          try {
-            await roles.assertSubjectRemovable(subject);
-          } catch (error) {
-            if (!(error instanceof PermissionSetLastAssignmentError))
-              throw error;
+          if (lastAssignment) {
             // 最后一名系统管理员受平台保护，但失效的邮箱不能继续使用旧会话。
             await users.withConnection(tx).revokeSessions(userId);
             return;
@@ -480,6 +496,8 @@ async function admit(
         return;
       }
       if (user.disabledAt) return;
+      if (pending || user.verificationRevokedAt)
+        await lockAccess(container, tx, userId);
       // Only an operator can re-enable a pending user. Require fresh proof
       // and the same collision check as for a first sign-in.
       if (pending) {

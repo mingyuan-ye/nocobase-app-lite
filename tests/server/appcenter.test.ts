@@ -1,3 +1,6 @@
+import type { Knex } from 'knex';
+import { lockUserForAdministration } from '@nocobase/app-plugin-authentication/server';
+import history from '../../database/main/migrations/202701010002_appcenter_history.js';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -402,11 +405,17 @@ test('13 shares atomic nonce claims across independent instances', async ({
 });
 test('reverses and reapplies the connector schema', async ({ database }) => {
   const context = { builder: database.builder() };
+  await history.down!(
+    context as Parameters<NonNullable<typeof history.down>>[0],
+  );
+  expect(await context.builder.getCollection('appCenterLogins')).toBeFalsy();
   await migration.down!(
     context as Parameters<NonNullable<typeof migration.down>>[0],
   );
   expect(await context.builder.getCollection('appCenterAudit')).toBeFalsy();
   await migration.up(context as Parameters<typeof migration.up>[0]);
+  await history.up(context as Parameters<typeof history.up>[0]);
+  expect(await context.builder.getCollection('appCenterLogins')).toBeDefined();
   expect(await context.builder.getCollection('appCenterNonces')).toBeDefined();
 });
 
@@ -465,6 +474,9 @@ test('keeps the last root active while invalidating all its sessions', async ({
     managedPermissionSets: ['root'],
     permissionSets: [],
   });
+  expect((await api(testApp).request(user + '/enable', 'POST')).status).toBe(
+    422,
+  );
   expect(await read(grant, 'DELETE')).toMatchObject({
     disabled: false,
     lastRootProtected: true,
@@ -530,6 +542,27 @@ test('rolls back connector and local changes if the audit cannot commit', async 
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   await database.builder().dropCollection('appCenterAudit');
   expect((await request(grant, 'PUT', { roles: [] })).status).toBe(500);
+  const newEmail = 'new@toy666.me';
+  expect(
+    (
+      await admin.fetch(
+        '/users',
+        post({
+          email: newEmail,
+          name: 'New',
+          password: randomUUID() + 'a8!',
+          roleScopes: { app: ['staff'] },
+        }),
+      )
+    ).status,
+  ).toBe(500);
+  expect(
+    await database
+      .query()
+      .selectFrom('user')
+      .where('email', '=', newEmail)
+      .exists(),
+  ).toBe(false);
   expect(
     (await admin.fetch('/users/' + session.user.id + '/disable', post({})))
       .status,
@@ -540,3 +573,189 @@ test('rolls back connector and local changes if the audit cannot commit', async 
   expect(data.roleScopes.app.sort()).toEqual(['member', 'staff']);
   expect(data.disabledAt).toBeNull();
 });
+
+for (const permissionSet of ['managers', 'root']) {
+  test(
+    'protects bound ' + permissionSet + ' from revocation and enabling',
+    async ({ app, testApp, onTestFinished }) => {
+      const { session, headers, read, request } = await login(
+        testApp,
+        onTestFinished,
+      );
+      const id = session.user.id;
+      const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+      await app.container
+        .resolve(authorizationToken)
+        .permissionSets.assign({
+          subject: { type: 'user', id },
+          permissionSet,
+        });
+      const state = async () => (await read('/users?email=' + email)).users[0];
+      const before = await state();
+      expect(before.roles).toContain(permissionSet);
+      expect((await request(grant, 'DELETE')).status).toBe(422);
+      expect((await request(user + '/enable', 'POST')).status).toBe(422);
+      expect(await state()).toEqual(before);
+      const permissions = () =>
+        testApp.request('/authorization/permissions', { headers });
+      expect((await permissions()).status).toBe(200);
+      expect(await read(user + '/revoke-sessions', 'POST')).toMatchObject({
+        sessionsRevoked: true,
+        disabled: false,
+      });
+      expect((await permissions()).status).toBe(401);
+      expect(
+        (await admin.fetch('/users/' + id + '/disable', post({}))).status,
+      ).toBe(200);
+      expect((await request(user + '/enable', 'POST')).status).toBe(422);
+      expect((await request(grant, 'DELETE')).status).toBe(422);
+      expect(await state()).toEqual({ ...before, disabled: true });
+    },
+  );
+}
+
+test('audits initial roles once and accepts the UTC event time as since', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  await rolesForTest(app);
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const input = post({
+    email,
+    name: 'New',
+    password: randomUUID() + 'a8!',
+    roleScopes: { app: ['staff'] },
+  });
+  const started = Date.now();
+  const response = await admin.fetch('/users', input);
+  expect(response.status).toBe(201);
+  const { data } = await response.json();
+  expect((await admin.fetch('/users', input)).status).toBe(201);
+  const { read } = api(testApp);
+  const events = await read('/audit');
+  expect(events).toHaveLength(1);
+  const [event] = events;
+  expect(event).toMatchObject({
+    actor: admin.user.id,
+    target: data.id,
+    action: 'roles',
+    status: 201,
+    before: { roles: [] },
+    after: { roles: ['staff'], email },
+  });
+  expect(event.occurredAt).toMatch(/Z$/u);
+  expect(Date.parse(event.occurredAt)).toBeGreaterThanOrEqual(started);
+  expect(Date.parse(event.occurredAt)).toBeLessThanOrEqual(Date.now());
+  const stored = await connection.query
+    .selectFrom('appCenterAudit')
+    .where('id', '=', event.id)
+    .value('occurredAt');
+  expect(stored instanceof Date ? stored.toISOString() : stored).toEqual(
+    event.occurredAt,
+  );
+  expect(
+    await read('/audit?since=' + encodeURIComponent(event.occurredAt)),
+  ).toEqual(events);
+  expect(
+    await read(
+      '/audit?since=' +
+        new Date(Date.parse(event.occurredAt) + 1).toISOString(),
+    ),
+  ).toEqual([]);
+});
+
+test('retains login statistics across sign-out and revocation and expires activity after seven days', async ({
+  testApp,
+  onTestFinished,
+}) => {
+  const { read, headers, provider, session } = await login(
+    testApp,
+    onTestFinished,
+  );
+  const metrics = async () => ({
+    active: (await read('/meta')).activeUsers7d,
+    last: (await read('/users?email=' + email)).users[0].lastLoginAt,
+  });
+  const first = await metrics();
+  expect(first).toEqual({ active: 1, last: expect.stringMatching(/Z$/u) });
+  expect(first.last).toBe(new Date(session.session.createdAt).toISOString());
+  const out = post({});
+  expect(
+    (
+      await testApp.request('/auth/sign-out', {
+        ...out,
+        headers: { ...out.headers, ...headers },
+      })
+    ).status,
+  ).toBe(200);
+  expect(await metrics()).toEqual(first);
+  const second = await provider.login(person);
+  const next = await metrics();
+  expect(next.last).toBe(
+    new Date(second.session.session.createdAt).toISOString(),
+  );
+  await read(user + '/revoke-sessions', 'POST');
+  expect(await metrics()).toEqual(next);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 8 * 86400000);
+  expect(await metrics()).toEqual({ ...next, active: 0 });
+});
+
+test('bounds denial audits independently of nonce and endpoint and reopens the next minute', async ({
+  testApp,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const burst = async () =>
+    Promise.all(
+      Array.from({ length: 12 }, (_, i) => {
+        const attempt = signed(i % 2 ? '/meta' : '/roles');
+        attempt.headers.set('X-AppCenter-Signature', '1'.repeat(64));
+        return testApp.fetch(attempt).then((res) => res.status);
+      }),
+    );
+  expect(await burst()).toEqual(Array(12).fill(401));
+  const { read } = api(testApp);
+  expect(await read('/audit')).toHaveLength(5);
+  vi.setSystemTime(Date.now() + 60000);
+  expect((await testApp.request('/appcenter/meta')).status).toBe(401);
+  expect(await read('/audit')).toHaveLength(6);
+});
+
+if (process.env.NOCOBASE_TEST_DB_DIALECT === 'postgres') {
+  test('serializes connector changes and local disable behind platform role locks before locking the user', async ({
+    app,
+    testApp,
+    connection,
+    onTestFinished,
+  }) => {
+    expect(connection.dialect).toBe('postgres');
+    const { request, session } = await login(testApp, onTestFinished);
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const id = session.user.id;
+    const roles = app.container.resolve(authorizationToken).permissionSets;
+    for (const run of [
+      () => request(grant, 'PUT', { roles: [] }),
+      () => admin.fetch('/users/' + id + '/disable', post({})),
+      () => request(grant, 'DELETE'),
+    ]) {
+      // 模拟平台删除事务。观察到对方确实等待角色锁后，本事务必须仍能先锁用户。
+      let result: Promise<Response>;
+      await connection.transaction(async (tx) => {
+        await roles
+          .withTransaction(tx)
+          .assertSubjectRemovable({ type: 'user', id });
+        const observer = await tx.client<Knex>();
+        result = run();
+        await vi.waitFor(async () => {
+          const { rows } = await observer.raw(
+            'select 1 from pg_stat_activity where datname = current_database() and pg_backend_pid() = any(pg_blocking_pids(pid))',
+          );
+          expect(rows).toHaveLength(1);
+        });
+        await lockUserForAdministration(tx, id);
+      });
+      expect((await result!).status).toBe(200);
+    }
+  });
+}

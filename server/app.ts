@@ -34,7 +34,8 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 import { accountPasswordMiddleware } from './providers/account-password.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
-  const oidc = configureIdentity(runtime.config);
+  // 认证钩子在应用创建前注册，登录时才从当前实例获取数据库。
+  const oidc = configureIdentity(runtime.config, () => app);
   const app = createAppFromRuntime(runtime);
   if (oidc) app.addApiMiddleware(loginMiddleware);
 

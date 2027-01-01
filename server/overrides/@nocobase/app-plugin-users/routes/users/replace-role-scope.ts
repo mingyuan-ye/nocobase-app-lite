@@ -78,8 +78,14 @@ const usersReplaceUserRoleScope: AppApiRouteContribution<AppPluginApplication> =
           context,
           { scope, value },
           (users, tx) =>
-            auditUserChange(tx, actorOf(context), userId, 'roles', () =>
-              users.replaceRoleScope(userId, scope, value, actorOf(context)),
+            auditUserChange(
+              container,
+              tx,
+              actorOf(context),
+              userId,
+              'roles',
+              () =>
+                users.replaceRoleScope(userId, scope, value, actorOf(context)),
             ),
           { transaction: true },
         );
