@@ -584,12 +584,10 @@ for (const permissionSet of ['managers', 'root']) {
       );
       const id = session.user.id;
       const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-      await app.container
-        .resolve(authorizationToken)
-        .permissionSets.assign({
-          subject: { type: 'user', id },
-          permissionSet,
-        });
+      await app.container.resolve(authorizationToken).permissionSets.assign({
+        subject: { type: 'user', id },
+        permissionSet,
+      });
       const state = async () => (await read('/users?email=' + email)).users[0];
       const before = await state();
       expect(before.roles).toContain(permissionSet);
