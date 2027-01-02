@@ -1,3 +1,5 @@
+import { lockAccess } from './access.js';
+import { lockMailbox } from './mailbox.js';
 import { callbackDescription, identityInfo } from './status.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
@@ -12,6 +14,7 @@ import { PermissionSetLastAssignmentError } from '@nocobase/authorization';
 import type { Application } from '@nocobase/app-server/application';
 import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import type { Knex } from 'knex';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { APP_NS } from '@nocobase/i18n';
@@ -261,12 +264,19 @@ export const loginHooks = {
   },
 } satisfies AuthConfig['databaseHooks'];
 
-export function configureIdentity(config: AppConfig) {
+export function configureIdentity(
+  config: AppConfig,
+  application: () => Application,
+) {
   const info = identityInfo(config);
   if (!config.get('identity')) return false;
-  const appBefore =
-    config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session
-      ?.create?.before;
+  const hooks =
+    config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session;
+  const create = hooks?.create;
+  const update = hooks?.update;
+  const connection = async () =>
+    (await authTransactionConnection()) ??
+    application().container.resolve(databaseManagerToken).connection();
   const checkSession = info.enabled
     ? loginHooks.session.create.before
     : passwordHooks.session.create.before;
@@ -277,7 +287,40 @@ export function configureIdentity(config: AppConfig) {
       ...args: Parameters<typeof checkSession>
     ) => {
       await checkSession(...args);
-      return appBefore?.(...args);
+      return create?.before?.(...args);
+    },
+    'auth.databaseHooks.session.create.after': async (
+      ...args: Parameters<NonNullable<NonNullable<typeof create>['after']>>
+    ) => {
+      await create?.after?.(...args);
+      // 登录钩子可能乱序完成。用同一条语句处理首次登录和冲突，时间只能往后推进。
+      const { userId, createdAt: lastLoginAt } = args[0];
+      const db = await connection();
+      const client = await db.client<Knex>();
+      const later = db.dialect === 'postgres' ? 'greatest' : 'max';
+      const time = lastLoginAt.toISOString();
+      await client.raw(
+        `insert into app_center_logins (user_id, last_login_at, last_active_at) values (?, ?, ?)
+         on conflict (user_id) do update set
+           last_login_at = excluded.last_login_at,
+           last_active_at = ${later}(app_center_logins.last_active_at, excluded.last_active_at)
+         where app_center_logins.last_login_at < excluded.last_login_at`,
+        [userId, time, time],
+      );
+    },
+    'auth.databaseHooks.session.update.after': async (
+      ...args: Parameters<NonNullable<NonNullable<typeof update>['after']>>
+    ) => {
+      await update?.after?.(...args);
+      // 续期只推进活动时间，不能覆盖登录时间或较晚的活动。
+      const { userId, updatedAt } = args[0];
+      const db = await connection();
+      await db.query
+        .updateTable('appCenterLogins')
+        .set({ lastActiveAt: updatedAt })
+        .where('userId', '=', userId)
+        .where('lastActiveAt', '<', updatedAt)
+        .execute();
     },
   });
   if (!info.enabled) return false;
@@ -345,6 +388,7 @@ async function admit(
   // Better Auth can mint a session. Never look up an existing user by email to link.
   const id = await db.transaction(async (tx) => {
     const { query } = tx;
+    if (eligible) await lockMailbox(tx, address);
     const account = await query
       .selectFrom('account')
       .select(['id', 'userId', 'pendingEmail', 'oidcAdminRoles'])
@@ -393,14 +437,18 @@ async function admit(
     // 只有真正首次准入时才消费。占位账号即便被管理员启用也必须通过准入。
     async function firstRoles() {
       if (!eligible) return [];
-      if (oidc.admission === 'domain') return oidc.defaultRoles;
+      const fallback = oidc.admission === 'domain' ? oidc.defaultRoles : null;
       const invitation = await query
         .selectFrom('identityInvitations')
-        .select(['id', 'roles'])
+        .select(['id', 'roles', 'createdBy'])
         .where('email', '=', address)
         .where('consumedAt', 'is', null)
         .executeTakeFirst();
-      if (!invitation) return null;
+      if (
+        !invitation ||
+        (oidc.admission === 'domain' && invitation.createdBy !== 'appcenter')
+      )
+        return fallback;
       const claim = await query
         .updateTable('identityInvitations')
         .set({ consumedAt: now, consumedUserId: userId })
@@ -410,8 +458,11 @@ async function admit(
           eb.or([eb('expiresAt', 'is', null), eb('expiresAt', '>', now)]),
         )
         .execute();
-      if (claim.updatedCount !== 1) return null;
-      return parseRoles(invitation.roles);
+      if (claim.updatedCount !== 1) return fallback;
+      const assigned = parseRoles(invitation.roles);
+      return invitation.createdBy === 'appcenter'
+        ? [...new Set(['member', ...assigned])]
+        : assigned;
     }
     let initial: string[] | null = [];
     if (account) {
@@ -429,6 +480,7 @@ async function admit(
           ? account.pendingEmail !== address || user.email !== placeholder
           : user.email !== address)
       ) {
+        const lastAssignment = await lockAccess(container, tx, userId);
         // 标记与版本号在同一条 UPDATE 中由数据库原子加一，并发失效不会丢失增量。
         // 重新验证只清除标记，不回退版本号，失效前批准的设备授权永久作废。
         await tx.repository('user').updateOne({
@@ -444,11 +496,7 @@ async function admit(
           .where('userId', '=', userId)
           .execute();
         if (!user.disabledAt) {
-          try {
-            await roles.assertSubjectRemovable(subject);
-          } catch (error) {
-            if (!(error instanceof PermissionSetLastAssignmentError))
-              throw error;
+          if (lastAssignment) {
             // 最后一名系统管理员受平台保护，但失效的邮箱不能继续使用旧会话。
             await users.withConnection(tx).revokeSessions(userId);
             return;
@@ -471,6 +519,8 @@ async function admit(
         return;
       }
       if (user.disabledAt) return;
+      if (pending || user.verificationRevokedAt)
+        await lockAccess(container, tx, userId);
       // Only an operator can re-enable a pending user. Require fresh proof
       // and the same collision check as for a first sign-in.
       if (pending) {

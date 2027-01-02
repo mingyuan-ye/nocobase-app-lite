@@ -7,12 +7,16 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-export const appVersionRoutes = defineApiRoutes<Application>(async (app) => {
-  const version =
+export function runningVersion(app: Application) {
+  return (
     app.config
       .get<string>('app.version')
       ?.trim()
-      .replace(/^v(?=\d)/u, '') || null;
+      .replace(/^v(?=\d)/u, '') || null
+  );
+}
+export const appVersionRoutes = defineApiRoutes<Application>(async (app) => {
+  const version = runningVersion(app);
   const router = new Hono();
   router.get(
     '/appVersion',

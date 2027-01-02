@@ -98,6 +98,9 @@ importers:
       '@nocobase/service-provider':
         specifier: 3.0.0-beta.1
         version: 3.0.0-beta.1
+      '@nocobase/session':
+        specifier: 3.0.0-beta.3
+        version: 3.0.0-beta.3(@azure/identity@4.14.1(supports-color@8.1.1))(idb-keyval@6.3.0)(supports-color@8.1.1)
       '@nocobase/snowflake':
         specifier: 3.0.0-beta.1
         version: 3.0.0-beta.1
@@ -162,9 +165,6 @@ importers:
       '@nocobase/drive':
         specifier: 3.0.0-beta.1
         version: 3.0.0-beta.1(supports-color@8.1.1)
-      '@nocobase/session':
-        specifier: 3.0.0-beta.3
-        version: 3.0.0-beta.3(@azure/identity@4.14.1(supports-color@8.1.1))(idb-keyval@6.3.0)(supports-color@8.1.1)
       '@playwright/test':
         specifier: ^1.62.1
         version: 1.65.2

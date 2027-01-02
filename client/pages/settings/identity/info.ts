@@ -23,6 +23,13 @@ interface Info {
   admission: string;
   missing: string[];
   appCenterWarning: boolean;
+  connector: {
+    enabled: boolean;
+    connectorVersion: number;
+    lastCalledAt: string | null;
+    lastStatus: number | null;
+    secretWarning: boolean;
+  };
 }
 export function useIdentityInfo() {
   const { can } = useCan(actionAccess('authentication.settings', 'read'));

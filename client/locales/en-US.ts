@@ -25,6 +25,13 @@ const enUS = {
     copyError: 'Select the URL and copy it manually.',
     missing:
       'Company email sign-in is off. Set {{variables}} and register this callback URL with Cloud Mail.',
+    connector: 'App Center',
+    connectorVersion: 'Connector version',
+    lastCall: 'Last request',
+    noCalls: 'No requests yet',
+    callResult: 'Result',
+    secretWarning: 'Set a connector secret of at least 32 bytes.',
+    httpStatus: 'HTTP {{status}}',
     appCenter: 'Enable company email sign-in to use App Center.',
     users: 'Users',
     invitations: 'Email invitations',

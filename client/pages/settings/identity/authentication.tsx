@@ -22,7 +22,8 @@ const Settings = lazy(
 );
 export default function Authentication() {
   const { info, error } = useIdentityInfo();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const connector = info?.connector;
   const toaster = useToaster();
   async function copy() {
     if (!info) return;
@@ -35,7 +36,7 @@ export default function Authentication() {
   return (
     <>
       {info ? (
-        <div className='px-4 pt-4 sm:px-6 sm:pt-6 md:px-8 md:pt-8'>
+        <div className='space-y-4 px-4 pt-4 sm:px-6 sm:pt-6 md:px-8 md:pt-8'>
           <Card>
             <CardHeader>
               <CardTitle>{t('identity.title')}</CardTitle>
@@ -88,6 +89,58 @@ export default function Authentication() {
               </dl>
             </CardContent>
           </Card>
+          {connector ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('identity.connector')}</CardTitle>
+                <CardAction>
+                  <StatusBadge tone={connector.enabled ? 'success' : 'neutral'}>
+                    {connector.enabled
+                      ? t('identity.enabled')
+                      : t('identity.disabled')}
+                  </StatusBadge>
+                </CardAction>
+              </CardHeader>
+              <CardContent className='space-y-3 text-sm'>
+                <dl className='grid gap-3 wrap-anywhere sm:grid-cols-3 xl:grid-cols-4'>
+                  {[
+                    [
+                      t('identity.connectorVersion'),
+                      String(connector.connectorVersion),
+                    ],
+                    [
+                      t('identity.lastCall'),
+                      connector.lastCalledAt
+                        ? new Date(connector.lastCalledAt).toLocaleString(
+                            i18n.language,
+                          )
+                        : t('identity.noCalls'),
+                    ],
+                    [
+                      t('identity.callResult'),
+                      connector.lastStatus
+                        ? t('identity.httpStatus', {
+                            status: connector.lastStatus,
+                          })
+                        : '—',
+                    ],
+                  ].map(([label, value]) => (
+                    <div className='space-y-1' key={label}>
+                      <dt className='text-muted-foreground'>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {info.appCenterWarning || connector.secretWarning ? (
+                  <p role='alert' className='text-destructive'>
+                    {info.appCenterWarning
+                      ? t('identity.appCenter')
+                      : t('identity.secretWarning')}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       ) : error ? (
         <p role='alert' className='p-4'>
