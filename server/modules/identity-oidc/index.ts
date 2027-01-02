@@ -270,9 +270,13 @@ export function configureIdentity(
 ) {
   const info = identityInfo(config);
   if (!config.get('identity')) return false;
-  const appHooks =
-    config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session
-      ?.create;
+  const hooks =
+    config.get<AuthConfig['databaseHooks']>('auth.databaseHooks')?.session;
+  const create = hooks?.create;
+  const update = hooks?.update;
+  const connection = async () =>
+    (await authTransactionConnection()) ??
+    application().container.resolve(databaseManagerToken).connection();
   const checkSession = info.enabled
     ? loginHooks.session.create.before
     : passwordHooks.session.create.before;
@@ -283,24 +287,40 @@ export function configureIdentity(
       ...args: Parameters<typeof checkSession>
     ) => {
       await checkSession(...args);
-      return appHooks?.before?.(...args);
+      return create?.before?.(...args);
     },
     'auth.databaseHooks.session.create.after': async (
-      ...args: Parameters<NonNullable<NonNullable<typeof appHooks>['after']>>
+      ...args: Parameters<NonNullable<NonNullable<typeof create>['after']>>
     ) => {
-      await appHooks?.after?.(...args);
+      await create?.after?.(...args);
       // 登录钩子可能乱序完成。用同一条语句处理首次登录和冲突，时间只能往后推进。
       const { userId, createdAt: lastLoginAt } = args[0];
-      const db =
-        (await authTransactionConnection()) ??
-        application().container.resolve(databaseManagerToken).connection();
+      const db = await connection();
       const client = await db.client<Knex>();
+      const later = db.dialect === 'postgres' ? 'greatest' : 'max';
+      const time = lastLoginAt.toISOString();
       await client.raw(
-        `insert into app_center_logins (user_id, last_login_at) values (?, ?)
-         on conflict (user_id) do update set last_login_at = excluded.last_login_at
+        `insert into app_center_logins (user_id, last_login_at, last_active_at) values (?, ?, ?)
+         on conflict (user_id) do update set
+           last_login_at = excluded.last_login_at,
+           last_active_at = ${later}(app_center_logins.last_active_at, excluded.last_active_at)
          where app_center_logins.last_login_at < excluded.last_login_at`,
-        [userId, lastLoginAt.toISOString()],
+        [userId, time, time],
       );
+    },
+    'auth.databaseHooks.session.update.after': async (
+      ...args: Parameters<NonNullable<NonNullable<typeof update>['after']>>
+    ) => {
+      await update?.after?.(...args);
+      // 续期只推进活动时间，不能覆盖登录时间或较晚的活动。
+      const { userId, updatedAt } = args[0];
+      const db = await connection();
+      await db.query
+        .updateTable('appCenterLogins')
+        .set({ lastActiveAt: updatedAt })
+        .where('userId', '=', userId)
+        .where('lastActiveAt', '<', updatedAt)
+        .execute();
     },
   });
   if (!info.enabled) return false;

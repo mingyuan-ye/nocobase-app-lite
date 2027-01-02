@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { lockUserForAdministration } from '@nocobase/app-plugin-authentication/server';
 import history from '../../database/main/migrations/202701010002_appcenter_history.js';
 import backfill from '../../database/main/migrations/202701010003_appcenter_backfill.js';
+import activity from '../../database/main/migrations/202701010004_appcenter_activity.js';
 import type { DatabaseConnection, MigrationContext } from '@nocobase/db';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -413,15 +414,25 @@ function migrate(db: DatabaseConnection, run: typeof history.up) {
   });
 }
 
+async function removeLoginHistory(connection: DatabaseConnection) {
+  await migrate(connection, activity.down!);
+  await migrate(connection, history.down!);
+}
+
+async function installLoginHistory(connection: DatabaseConnection) {
+  await migrate(connection, history.up);
+  await migrate(connection, backfill.up);
+  await migrate(connection, activity.up);
+}
+
 test('reverses and reapplies the connector schema', async ({ connection }) => {
   const { builder } = connection;
-  await migrate(connection, history.down!);
+  await removeLoginHistory(connection);
   expect(await builder.getCollection('appCenterLogins')).toBeFalsy();
   await migrate(connection, migration.down!);
   expect(await builder.getCollection('appCenterAudit')).toBeFalsy();
   await migrate(connection, migration.up);
-  await migrate(connection, history.up);
-  await migrate(connection, backfill.up);
+  await installLoginHistory(connection);
   expect(await builder.getCollection('appCenterLogins')).toBeDefined();
   expect(await builder.getCollection('appCenterNonces')).toBeDefined();
 });
@@ -707,6 +718,49 @@ test('retains login statistics across sign-out and revocation and expires activi
   expect(await metrics()).toEqual({ ...next, active: 0 });
 });
 
+for (const scenario of ['renewal', 'upgrade'] as const) {
+  test(`${scenario} counts a renewed session without moving the login time`, async ({
+    testApp,
+    connection,
+  }) => {
+    const { read } = api(testApp);
+    const day = 86400000;
+    const now = Date.now();
+    const loginAt = new Date(now - 9 * day);
+    const renewedAt = new Date(now - 4 * day);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(loginAt);
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    vi.setSystemTime(renewedAt);
+    const response = await admin.fetch('/auth/get-session');
+    expect(response.status).toBe(200);
+    const { session } = await response.json();
+    expect(session.createdAt).toBe(loginAt.toISOString());
+    expect(session.updatedAt).toBe(renewedAt.toISOString());
+    vi.setSystemTime(now);
+
+    if (scenario === 'upgrade') {
+      // 丢弃历史表，只保留认证插件创建和续期的会话。
+      await removeLoginHistory(connection);
+      await installLoginHistory(connection);
+    }
+    const stats = async () => ({
+      activeUsers7d: (await read('/meta')).activeUsers7d,
+      lastLoginAt: (await read('/users?email=' + admin.user.email)).users[0]
+        .lastLoginAt,
+    });
+    const lastActiveAt = await connection.query
+      .selectFrom('appCenterLogins')
+      .where('userId', '=', admin.user.id)
+      .value('lastActiveAt');
+    expect(new Date(String(lastActiveAt))).toEqual(renewedAt);
+    const lastLoginAt = loginAt.toISOString();
+    expect(await stats()).toEqual({ activeUsers7d: 1, lastLoginAt });
+    vi.setSystemTime(renewedAt.getTime() + 7 * day + 1);
+    expect(await stats()).toEqual({ activeUsers7d: 0, lastLoginAt });
+  });
+}
+
 test('backfills the latest valid session per person on upgrade', async ({
   testApp,
   connection,
@@ -718,26 +772,25 @@ test('backfills the latest valid session per person on upgrade', async ({
     active: (await read('/meta')).activeUsers7d,
     last: (await read('/users?email=' + admin.user.email)).users[0].lastLoginAt,
   });
-  const before = await stats();
-  expect(before.active).toBe(1);
-  await migrate(connection, history.down!);
+  await removeLoginHistory(connection);
   const sessions = await connection.query
     .selectFrom('session')
     .where('expiresAt', '>', new Date())
     .orderBy('createdAt', 'desc')
     .pluck<string>('createdAt');
   expect(sessions).toHaveLength(2);
-  expect(new Date(sessions[0]).toISOString()).toBe(before.last);
-  await migrate(connection, history.up);
-  await migrate(connection, backfill.up);
+  const expected = { active: 1, last: new Date(sessions[0]).toISOString() };
+  await installLoginHistory(connection);
   expect((await admin.fetch('/users')).status).toBe(200);
-  expect(await stats()).toEqual(before);
+  expect(await stats()).toEqual(expected);
 
   const latest = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const after = await stats();
-  expect(after.last).not.toBe(before.last);
+  expect(after.last).not.toBe(expected.last);
   expect((await latest.fetch('/auth/sign-out', post({}))).status).toBe(200);
+  await migrate(connection, activity.down!);
   await migrate(connection, backfill.up);
+  await migrate(connection, activity.up);
   expect(await stats()).toEqual(after);
 });
 
@@ -753,9 +806,8 @@ test('excludes expired sessions from the login backfill', async ({
     .selectFrom('session')
     .value('expiresAt');
   expect(Date.parse(String(expiry))).toBeLessThan(Date.now());
-  await migrate(connection, history.down!);
-  await migrate(connection, history.up);
-  await migrate(connection, backfill.up);
+  await removeLoginHistory(connection);
+  await installLoginHistory(connection);
   expect(await connection.query.selectFrom('appCenterLogins').exists()).toBe(
     false,
   );
@@ -765,7 +817,7 @@ test('converts legacy audit timestamps to UTC and includes the event at its own 
   testApp,
   connection,
 }) => {
-  await migrate(connection, history.down!);
+  await removeLoginHistory(connection);
   const occurredAt = new Date('2026-06-01T02:03:04.567Z');
   await connection.query
     .insertInto('appCenterAudit')
@@ -776,8 +828,7 @@ test('converts legacy audit timestamps to UTC and includes the event at its own 
       occurredAt,
     })
     .execute();
-  await migrate(connection, history.up);
-  await migrate(connection, backfill.up);
+  await installLoginHistory(connection);
   const { read } = api(testApp);
   const [event] = await read('/audit');
   expect(event.occurredAt).toBe(occurredAt.toISOString());

@@ -36,7 +36,7 @@ export async function meta(
     .executeTakeFirstOrThrow();
   const active = await people(db)
     .innerJoin('appCenterLogins as login', 'login.userId', 'user.id')
-    .where('login.lastLoginAt', '>=', new Date(Date.now() - 7 * 86400000))
+    .where('login.lastActiveAt', '>=', new Date(Date.now() - 7 * 86400000))
     .select((eb) => [eb.fn.countAll().as('total')])
     .executeTakeFirstOrThrow();
   return {
